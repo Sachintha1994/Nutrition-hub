@@ -10,7 +10,7 @@ import {
   Easing,
   Platform,
   ActivityIndicator,
-  TextInput
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,209 +19,55 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import AnimatedView from 'react-native-reanimated';
-import { FadeIn, FadeInUp, ZoomIn } from 'react-native-reanimated';
 
-import { NutritionService, NutritionItem } from '@/services/nutritionApi';
+import { NutritionService } from '@/services/nutritionApi';
 import { useAppState } from '@/hooks/useAppState';
-import { Colors, Spacing, BottomTabInset, MaxContentWidth } from '@/constants/theme';
-import { useColorScheme } from 'react-native';
-
-const FOOD_PRESETS = [
-  {
-    id: 'avocado_toast',
-    name: 'Avocado Toast & Eggs',
-    category: 'Healthy Breakfast',
-    calories: 420,
-    protein: 18,
-    carbs: 36,
-    fats: 22,
-    macroType: 'Balanced',
-    image: 'https://images.unsplash.com/photo-1525351484163-7529414344d8?w=400&q=80',
-    components: [
-      { label: 'Poached Eggs (2)', x: 15, y: 25, w: 32, h: 32, calories: 140, protein: 12, carbs: 1, fats: 10 },
-      { label: 'Avocado Mash', x: 45, y: 20, w: 42, h: 35, calories: 160, protein: 2, carbs: 9, fats: 12 },
-      { label: 'Sourdough Toast (1 slice)', x: 20, y: 55, w: 65, h: 35, calories: 120, protein: 4, carbs: 26, fats: 0 }
-    ]
-  },
-  {
-    id: 'salmon_salad',
-    name: 'Grilled Salmon Quinoa Bowl',
-    category: 'High Protein Lunch',
-    calories: 580,
-    protein: 42,
-    carbs: 28,
-    fats: 32,
-    macroType: 'High Protein',
-    image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&q=80',
-    components: [
-      { label: 'Grilled Salmon (150g)', x: 12, y: 15, w: 50, h: 42, calories: 310, protein: 34, carbs: 0, fats: 18 },
-      { label: 'Steamed Quinoa (100g)', x: 42, y: 50, w: 45, h: 38, calories: 120, protein: 4, carbs: 21, fats: 2 },
-      { label: 'Olive Oil Avocado Dress', x: 10, y: 62, w: 30, h: 28, calories: 150, protein: 4, carbs: 7, fats: 12 }
-    ]
-  },
-  {
-    id: 'cheeseburger',
-    name: 'Classic Double Cheeseburger',
-    category: 'Cheat Meal / Dinner',
-    calories: 820,
-    protein: 48,
-    carbs: 45,
-    fats: 48,
-    macroType: 'High Fat',
-    image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400&q=80',
-    components: [
-      { label: 'Double Beef Patties', x: 10, y: 32, w: 78, h: 36, calories: 460, protein: 38, carbs: 0, fats: 34 },
-      { label: 'Cheddar Cheese Slice (2)', x: 15, y: 25, w: 68, h: 12, calories: 180, protein: 8, carbs: 1, fats: 14 },
-      { label: 'Brioche Bun', x: 5, y: 5, w: 88, h: 22, calories: 180, protein: 2, carbs: 44, fats: 0 }
-    ]
-  },
-  {
-    id: 'quinoa_bowl',
-    name: 'Mediterranean Salad Bowl',
-    category: 'Vegan Lunch',
-    calories: 390,
-    protein: 12,
-    carbs: 52,
-    fats: 16,
-    macroType: 'High Carb',
-    image: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&q=80',
-    components: [
-      { label: 'Hummus & Falafel (3)', x: 15, y: 15, w: 38, h: 38, calories: 180, protein: 6, carbs: 18, fats: 9 },
-      { label: 'Chickpeas & Quinoa', x: 50, y: 22, w: 38, h: 42, calories: 150, protein: 4, carbs: 30, fats: 2 },
-      { label: 'Cherry Tomatoes & Greens', x: 22, y: 58, w: 55, h: 32, calories: 60, protein: 2, carbs: 4, fats: 5 }
-    ]
-  },
-  {
-    id: 'pizza',
-    name: 'Gourmet Pepperoni Pizza Slice',
-    category: 'Casual Dinner',
-    calories: 340,
-    protein: 14,
-    carbs: 38,
-    fats: 15,
-    macroType: 'Balanced',
-    image: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=400&q=80',
-    components: [
-      { label: 'Mozzarella & Pepperoni', x: 25, y: 15, w: 55, h: 48, calories: 180, protein: 8, carbs: 2, fats: 15 },
-      { label: 'Woodfired Crust', x: 8, y: 5, w: 84, h: 84, calories: 160, protein: 6, carbs: 36, fats: 0 }
-    ]
-  },
-  {
-    id: 'caesar_salad',
-    name: 'Grilled Chicken Caesar Salad',
-    category: 'Keto Friendly Lunch',
-    calories: 450,
-    protein: 34,
-    carbs: 10,
-    fats: 30,
-    macroType: 'High Protein',
-    image: 'https://images.unsplash.com/photo-1550304943-4f24f54ddde9?w=400&q=80',
-    components: [
-      { label: 'Grilled Chicken (120g)', x: 15, y: 20, w: 48, h: 36, calories: 190, protein: 28, carbs: 0, fats: 8 },
-      { label: 'Parmesan & Croutons', x: 50, y: 48, w: 38, h: 32, calories: 110, protein: 4, carbs: 8, fats: 6 },
-      { label: 'Creamy Caesar Dress', x: 25, y: 58, w: 32, h: 28, calories: 150, protein: 2, carbs: 2, fats: 16 }
-    ]
-  }
-];
-
-const ANALYSIS_STEPS = [
-  'Initializing neural vision models...',
-  'Detecting meal boundaries & portion depth...',
-  'Parsing nutritional density indexes...',
-  'Calibrating active macronutrients volume...',
-  'AI Analysis successfully verified!'
-];
+import { useResponsive } from '@/hooks/use-responsive';
+import { FOOD_PRESETS, ANALYSIS_STEPS, DEFAULT_FOOD_IMAGE, FoodItem } from '@/constants/foods';
+import {
+  Palette,
+  Gradients,
+  MacroColors,
+  MealTypeStyle,
+  Radius,
+  BottomTabInset,
+} from '@/constants/theme';
+import {
+  ScreenBackground,
+  ScreenHeader,
+  GlassCard,
+  GradientView,
+  GradientButton,
+  IconBadge,
+  SectionHeader,
+} from '@/components/ui/kit';
 
 export default function ScanScreen() {
   const { logMeal } = useAppState();
   const router = useRouter();
   const params = useLocalSearchParams<{ presetId?: string }>();
-
-  const colorScheme = useColorScheme();
-  const activeScheme = colorScheme === 'dark' ? 'dark' : 'light';
-  const colors = Colors[activeScheme];
+  const r = useResponsive();
+  const { fs, sz, isSmall, isTablet, isWide, gutter, maxWidth, colWidth } = r;
 
   // Core scanner state
   const [scannerMode, setScannerMode] = useState<'idle' | 'scanning' | 'analyzed'>('idle');
-  const [selectedFood, setSelectedFood] = useState<typeof FOOD_PRESETS[0] | null>(null);
+  const [selectedFood, setSelectedFood] = useState<FoodItem | null>(null);
   const [analysisStepIndex, setAnalysisStepIndex] = useState(0);
 
   // Bottom Sheet Form State
   const [showSheet, setShowSheet] = useState(false);
-  const [portionSize, setPortionSize] = useState(1.0);
   const [selectedMealType, setSelectedMealType] = useState<'breakfast' | 'lunch' | 'dinner' | 'snack'>('breakfast');
 
-  // Multi-ingredient portion & custom lists
-  const [ingredientPortions, setIngredientPortions] = useState<number[]>([]);
-  const [activeComponents, setActiveComponents] = useState<typeof FOOD_PRESETS[0]['components']>([]);
-
-  // Search & custom meal state
+  // Search & custom food creation state
   const [isSearching, setIsSearching] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [isSearchingApi, setIsSearchingApi] = useState(false);
   const [isCustomMeal, setIsCustomMeal] = useState(false);
   const [customMealName, setCustomMealName] = useState('');
 
-  // New real-world search logic
-  const handleSearchDatabase = async () => {
-    if (!searchQuery.trim()) return;
-
-    try {
-      const results = await NutritionService.searchFood(searchQuery);
-      if (results && results.length > 0) {
-        const topMatch = results[0];
-        setSelectedFood({
-          id: topMatch.id,
-          name: topMatch.name,
-          category: topMatch.category || 'General',
-          calories: topMatch.calories,
-          protein: topMatch.protein,
-          carbs: topMatch.carbs,
-          fats: topMatch.fats,
-          macroType: 'API Result',
-          image: topMatch.image || 'https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=600&q=80',
-          components: [
-            { label: topMatch.name, x: 20, y: 20, w: 60, h: 60, calories: topMatch.calories, protein: topMatch.protein, carbs: topMatch.carbs, fats: topMatch.fats }
-          ]
-        });
-        setIsSearching(false);
-      } else {
-        alert('No matching foods found in the database. Try being more specific!');
-      }
-    } catch (err) {
-      alert('Error connecting to nutrition database. Please check your API keys!');
-    }
-  };
-
-  // Update the search results rendering to be more dynamic
-  const renderSearchResults = () => {
-    return (
-      <ScrollView horizontal={false} nestedScrollEnabled style={{ maxHeight: 150 }} showsVerticalScrollIndicator={true}>
-        <View style={styles.searchResultsGrid}>
-          {/* We keep the presets as "Suggested" but the API now handles the primary search */}
-          {FOOD_PRESETS.filter(food =>
-            food.name.toLowerCase().includes(searchQuery.toLowerCase())
-          ).map(food => (
-            <Pressable
-              key={food.id}
-              style={[styles.searchResultCard, { backgroundColor: colors.backgroundSelected, borderColor: colors.backgroundSelected }]}
-              onPress={() => {
-                setSelectedFood(food);
-                setIsSearching(false);
-              }}
-            >
-              <Image source={{ uri: food.image }} style={styles.searchResultImg} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.searchResultName, { color: colors.text }]}>{food.name}</Text>
-                <Text style={[styles.searchResultCat, { color: colors.textSecondary }]}>Preset • {food.calories} kcal</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
-            </Pressable>
-          ))}
-        </View>
-      </ScrollView>
-    );
-  };
+  // Multi-ingredient portion & custom lists
+  const [ingredientPortions, setIngredientPortions] = useState<number[]>([]);
+  const [activeComponents, setActiveComponents] = useState<FoodItem['components']>([]);
 
   // Custom ingredient inputs
   const [showAddCustomIngredient, setShowAddCustomIngredient] = useState(false);
@@ -230,6 +76,17 @@ export default function ScanScreen() {
   const [newIngredientProt, setNewIngredientProt] = useState('');
   const [newIngredientCarbs, setNewIngredientCarbs] = useState('');
   const [newIngredientFats, setNewIngredientFats] = useState('');
+
+  // Animation values
+  const laserAnim = useRef(new Animated.Value(0)).current;
+  const sheetAnim = useRef(new Animated.Value(Dimensions.get('window').height)).current;
+  const reticleScale = useRef(new Animated.Value(1)).current;
+
+  // Camera & Image picker states
+  const [permission, requestPermission] = useCameraPermissions();
+  const [isCameraActive, setIsCameraActive] = useState(false);
+  const [capturedImageUri, setCapturedImageUri] = useState<string | null>(null);
+  const cameraRef = useRef<any>(null);
 
   // Sync state when food is identified
   useEffect(() => {
@@ -245,21 +102,108 @@ export default function ScanScreen() {
     }
   }, [selectedFood]);
 
-  // Animation values
-  const laserAnim = useRef(new Animated.Value(0)).current;
-  const sheetAnim = useRef(new Animated.Value(Dimensions.get('window').height)).current;
-  const reticleScale = useRef(new Animated.Value(1)).current;
+  // Catch triggers from preset click
+  useEffect(() => {
+    if (params.presetId) {
+      const match = FOOD_PRESETS.find((f) => f.id === params.presetId);
+      if (match) triggerScan(match);
+    }
+  }, [params.presetId]);
 
-  // Camera & Image picker states
-  const [permission, requestPermission] = useCameraPermissions();
-  const [isCameraActive, setIsCameraActive] = useState(false);
-  const [capturedImageUri, setCapturedImageUri] = useState<string | null>(null);
-  const cameraRef = useRef<any>(null);
+  // Sweep laser loop animation
+  useEffect(() => {
+    if (scannerMode === 'scanning') {
+      laserAnim.setValue(0);
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(laserAnim, {
+            toValue: 1,
+            duration: 1500,
+            easing: Easing.bezier(0.4, 0, 0.2, 1),
+            useNativeDriver: true,
+          }),
+          Animated.timing(laserAnim, {
+            toValue: 0,
+            duration: 1500,
+            easing: Easing.bezier(0.4, 0, 0.2, 1),
+            useNativeDriver: true,
+          }),
+        ])
+      ).start();
+
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(reticleScale, {
+            toValue: 1.08,
+            duration: 600,
+            useNativeDriver: true,
+          }),
+          Animated.timing(reticleScale, {
+            toValue: 1,
+            duration: 600,
+            useNativeDriver: true,
+          }),
+        ])
+      ).start();
+    } else {
+      laserAnim.stopAnimation();
+      reticleScale.stopAnimation();
+    }
+  }, [scannerMode]);
+
+  // Slide Bottom Sheet
+  useEffect(() => {
+    if (showSheet) {
+      Animated.spring(sheetAnim, {
+        toValue: 0,
+        tension: 50,
+        friction: 8,
+        useNativeDriver: true,
+      }).start();
+    } else {
+      Animated.timing(sheetAnim, {
+        toValue: Dimensions.get('window').height,
+        duration: 350,
+        easing: Easing.bezier(0.25, 1, 0.5, 1),
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [showSheet]);
+
+  const triggerScan = (food: FoodItem) => {
+    if (scannerMode === 'scanning') return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setScannerMode('scanning');
+    setSelectedFood(food);
+    setAnalysisStepIndex(0);
+    setShowSheet(false);
+
+    const hour = new Date().getHours();
+    if (hour < 11) setSelectedMealType('breakfast');
+    else if (hour < 16) setSelectedMealType('lunch');
+    else if (hour < 21) setSelectedMealType('dinner');
+    else setSelectedMealType('snack');
+
+    let currentStep = 0;
+    const interval = setInterval(() => {
+      currentStep++;
+      if (currentStep < ANALYSIS_STEPS.length) {
+        setAnalysisStepIndex(currentStep);
+      } else {
+        clearInterval(interval);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        setScannerMode('analyzed');
+        setTimeout(() => {
+          setShowSheet(true);
+        }, 900);
+      }
+    }, 500);
+  };
 
   const handlePickImage = async () => {
     setIsCameraActive(false);
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [4, 3],
       quality: 1,
@@ -269,12 +213,12 @@ export default function ScanScreen() {
       const pickedUri = result.assets[0].uri;
       setCapturedImageUri(pickedUri);
       const randomPreset = FOOD_PRESETS[Math.floor(Math.random() * FOOD_PRESETS.length)];
-      const customScannedFood = {
+      triggerScan({
         ...randomPreset,
-        name: 'Scanned Food Photo',
+        id: 'photo_' + Date.now(),
+        name: 'Scanned Meal Photo',
         image: pickedUri,
-      };
-      triggerScan(customScannedFood);
+      });
     }
   };
 
@@ -283,7 +227,7 @@ export default function ScanScreen() {
     if (!permission || !permission.granted) {
       const res = await requestPermission();
       if (!res.granted) {
-        alert('Camera permission is required to scan meals in real time!');
+        alert('Camera permission is needed to scan meals in real time!');
         return;
       }
     }
@@ -303,124 +247,17 @@ export default function ScanScreen() {
           setCapturedImageUri(photo.uri);
           setIsCameraActive(false);
           const randomPreset = FOOD_PRESETS[Math.floor(Math.random() * FOOD_PRESETS.length)];
-          const customScannedFood = {
+          triggerScan({
             ...randomPreset,
+            id: 'camera_' + Date.now(),
             name: 'Camera Scanned Dish',
             image: photo.uri,
-          };
-          triggerScan(customScannedFood);
+          });
         }
       } catch (err) {
         console.error('Error taking photo:', err);
       }
     }
-  };
-
-  // Catch triggers from home preset click
-  useEffect(() => {
-    if (params.presetId) {
-      const match = FOOD_PRESETS.find((f) => f.id === params.presetId);
-      if (match) {
-        // Run simulator
-        triggerScan(match);
-      }
-    }
-  }, [params.presetId]);
-
-  // Sweep laser loop animation
-  useEffect(() => {
-    if (scannerMode === 'scanning') {
-      laserAnim.setValue(0);
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(laserAnim, {
-            toValue: 1,
-            duration: 1500,
-            easing: Easing.bezier(0.4, 0, 0.2, 1),
-            useNativeDriver: true
-          }),
-          Animated.timing(laserAnim, {
-            toValue: 0,
-            duration: 1500,
-            easing: Easing.bezier(0.4, 0, 0.2, 1),
-            useNativeDriver: true
-          })
-        ])
-      ).start();
-
-      // Pulsing reticle
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(reticleScale, {
-            toValue: 1.08,
-            duration: 600,
-            useNativeDriver: true
-          }),
-          Animated.timing(reticleScale, {
-            toValue: 1,
-            duration: 600,
-            useNativeDriver: true
-          })
-        ])
-      ).start();
-    } else {
-      laserAnim.stopAnimation();
-      reticleScale.stopAnimation();
-    }
-  }, [scannerMode]);
-
-  // Handle Apple Bottom Sheet Slide Animation
-  useEffect(() => {
-    if (showSheet) {
-      Animated.spring(sheetAnim, {
-        toValue: 0,
-        tension: 50,
-        friction: 8,
-        useNativeDriver: true
-      }).start();
-    } else {
-      Animated.timing(sheetAnim, {
-        toValue: Dimensions.get('window').height,
-        duration: 350,
-        easing: Easing.bezier(0.25, 1, 0.5, 1),
-        useNativeDriver: true
-      }).start();
-    }
-  }, [showSheet]);
-
-  const triggerScan = (food: typeof FOOD_PRESETS[0]) => {
-    if (scannerMode === 'scanning') return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setScannerMode('scanning');
-    setSelectedFood(food);
-
-    setAnalysisStepIndex(0);
-    setShowSheet(false);
-
-    // Auto set meal category based on current local hour
-    const hour = new Date().getHours();
-    if (hour < 11) setSelectedMealType('breakfast');
-    else if (hour < 16) setSelectedMealType('lunch');
-    else if (hour < 21) setSelectedMealType('dinner');
-    else setSelectedMealType('snack');
-
-    let currentStep = 0;
-    const interval = setInterval(() => {
-      currentStep++;
-      if (currentStep < ANALYSIS_STEPS.length) {
-        setAnalysisStepIndex(currentStep);
-      } else {
-        clearInterval(interval);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        setScannerMode('analyzed');
-        // Delay sliding bottom sheet to let bounding boxes shine!
-        setTimeout(() => {
-          setPortionSize(1.0);
-          setShowSheet(true);
-        }, 1200);
-      }
-    }, 600);
-
   };
 
   const handlePortionChange = (idx: number, delta: number) => {
@@ -430,15 +267,13 @@ export default function ScanScreen() {
   };
 
   const handleDeleteIngredient = (idx: number) => {
-    const updatedComps = activeComponents.filter((_, i) => i !== idx);
-    const updatedPortions = ingredientPortions.filter((_, i) => i !== idx);
-    setActiveComponents(updatedComps);
-    setIngredientPortions(updatedPortions);
+    setActiveComponents(activeComponents.filter((_, i) => i !== idx));
+    setIngredientPortions(ingredientPortions.filter((_, i) => i !== idx));
   };
 
   const handleAddIngredient = () => {
     if (!newIngredientLabel.trim() || !newIngredientCals.trim()) {
-      alert('Please enter a name and calorie count for the ingredient!');
+      alert('Please enter a label and calorie count!');
       return;
     }
     const cals = Math.max(0, parseInt(newIngredientCals) || 0);
@@ -448,20 +283,19 @@ export default function ScanScreen() {
 
     const newComp = {
       label: newIngredientLabel.trim(),
-      x: 20 + Math.random() * 60,
-      y: 20 + Math.random() * 60,
+      x: 20 + Math.random() * 50,
+      y: 20 + Math.random() * 50,
       w: 30,
       h: 30,
       calories: cals,
       protein: prot,
       carbs: carbs,
-      fats: fats
+      fats: fats,
     };
 
     setActiveComponents([...activeComponents, newComp]);
     setIngredientPortions([...ingredientPortions, 1.0]);
 
-    // Reset inputs
     setNewIngredientLabel('');
     setNewIngredientCals('');
     setNewIngredientProt('');
@@ -471,38 +305,70 @@ export default function ScanScreen() {
   };
 
   const handleCreateCustomMeal = () => {
-    const customFood = {
+    const customFood: FoodItem = {
       id: 'custom_' + Date.now(),
-      name: 'Custom Meal',
+      name: customMealName.trim() || 'Custom Meal',
       category: 'Custom Entry',
-      calories: 0,
-      protein: 0,
-      carbs: 0,
-      fats: 0,
+      calories: 250,
+      protein: 20,
+      carbs: 25,
+      fats: 8,
       macroType: 'Custom',
-      image: capturedImageUri || 'https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=600&q=80',
+      image: capturedImageUri || DEFAULT_FOOD_IMAGE,
       components: [
-        { label: 'Base Ingredient', x: 25, y: 25, w: 50, h: 50, calories: 150, protein: 10, carbs: 15, fats: 5 }
-      ]
+        { label: 'Base Portion', x: 25, y: 25, w: 50, h: 50, calories: 250, protein: 20, carbs: 25, fats: 8 },
+      ],
     };
     setSelectedFood(customFood);
     setIsSearching(false);
+    setShowSheet(true);
   };
 
-  // Sum of ingredients based on individual portion sizes
+  const handleSearchDatabase = async () => {
+    if (!searchQuery.trim()) return;
+    setIsSearchingApi(true);
+    try {
+      const results = await NutritionService.searchFood(searchQuery);
+      if (results && results.length > 0) {
+        const top = results[0];
+        setSelectedFood({
+          id: top.id,
+          name: top.name,
+          category: top.category || 'General Food',
+          calories: top.calories,
+          protein: top.protein,
+          carbs: top.carbs,
+          fats: top.fats,
+          macroType: 'Database Result',
+          image: top.image || DEFAULT_FOOD_IMAGE,
+          components: [
+            { label: top.name, x: 20, y: 20, w: 60, h: 60, calories: top.calories, protein: top.protein, carbs: top.carbs, fats: top.fats },
+          ],
+        });
+        setIsSearching(false);
+        setShowSheet(true);
+      } else {
+        alert('No matching items found. Try different search terms or use custom presets!');
+      }
+    } catch {
+      alert('Could not connect to external nutrition database. Presets are always available offline!');
+    } finally {
+      setIsSearchingApi(false);
+    }
+  };
+
+  // Live total macros
   let liveCals = 0;
   let liveProt = 0;
   let liveCarbs = 0;
   let liveFats = 0;
-
   activeComponents.forEach((comp, idx) => {
-    const multiplier = ingredientPortions[idx] ?? 1.0;
-    liveCals += comp.calories * multiplier;
-    liveProt += comp.protein * multiplier;
-    liveCarbs += comp.carbs * multiplier;
-    liveFats += comp.fats * multiplier;
+    const mult = ingredientPortions[idx] ?? 1.0;
+    liveCals += comp.calories * mult;
+    liveProt += comp.protein * mult;
+    liveCarbs += comp.carbs * mult;
+    liveFats += comp.fats * mult;
   });
-
   liveCals = Math.round(liveCals);
   liveProt = Math.round(liveProt);
   liveCarbs = Math.round(liveCarbs);
@@ -510,350 +376,391 @@ export default function ScanScreen() {
 
   const handleConfirmLog = () => {
     if (!selectedFood) return;
-
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     logMeal(
-      isCustomMeal ? customMealName.trim() : selectedFood.name,
+      isCustomMeal ? (customMealName.trim() || selectedFood.name) : selectedFood.name,
       selectedFood.category,
       liveCals,
       liveProt,
       liveCarbs,
       liveFats,
-      1.0, // Portion is custom calculated within ingredients
+      1.0,
       selectedMealType
     );
-
-    // Hide sheet and reset
     setShowSheet(false);
     setTimeout(() => {
       setScannerMode('idle');
       setSelectedFood(null);
       setIsSearching(false);
-      setIsCustomMeal(false);
-      // Route back to home summary tab
       router.push('/');
-    }, 400);
+    }, 350);
   };
 
-  // Interpolate translate Y for sweeping laser
   const laserTranslateY = laserAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, 240] // Camera viewport height bounding limit
+    outputRange: [0, 240],
   });
 
+  const presetCardWidth = isTablet ? colWidth(isWide ? 4 : 3, 14) : sz(160);
+
   return (
-    <SafeAreaView style={[styles.rootContainer, { backgroundColor: colors.background }]}>
-      {/* Header */}
-      <View style={styles.topHeader}>
-        <View>
-          <Text style={[styles.headerDate, { color: colors.textSecondary }]}>AI Vision Scan</Text>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>Scan Meal</Text>
-        </View>
-        <Ionicons name="scan" size={26} color="#bf5af2" />
-      </View>
+    <View style={styles.root}>
+      <ScreenBackground accentA={Palette.cyan} accentB={Palette.violet} />
+      <SafeAreaView style={{ flex: 1 }} edges={['top', 'left', 'right']}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingHorizontal: gutter, maxWidth, paddingBottom: BottomTabInset + 40 },
+          ]}
+        >
+          <ScreenHeader
+            eyebrow="Vision AI Intelligence"
+            title="Scan & Analyze"
+            icon="scan"
+            iconColors={Gradients.cool}
+          />
 
-      {/* Main Scanner Scroll Container */}
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: BottomTabInset + Spacing.four }
-        ]}
-      >
-        {/* Sleek Camera / Upload Controls */}
-        <View style={{ flexDirection: 'row', gap: 12, marginBottom: 16 }}>
-          <Pressable
-            style={[
-              { backgroundColor: colors.backgroundElement, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12, borderRadius: 16 },
-              isCameraActive && { borderColor: '#bf5af2', borderWidth: 1.5 }
-            ]}
-            onPress={handleStartCamera}
-          >
-            <Ionicons name="camera" size={18} color="#bf5af2" />
-            <Text style={{ color: colors.text, fontWeight: '600', fontSize: 13 }}>Live Camera Scan</Text>
-          </Pressable>
-
-          <Pressable
-            style={{ backgroundColor: colors.backgroundElement, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12, borderRadius: 16 }}
-            onPress={handlePickImage}
-          >
-            <Ionicons name="image" size={18} color="#0a84ff" />
-            <Text style={{ color: colors.text, fontWeight: '600', fontSize: 13 }}>Upload Photo</Text>
-          </Pressable>
-        </View>
-
-        {/* Fututistic Camera Viewfinder View */}
-        <View style={styles.viewfinderCard}>
-          <View style={styles.viewfinderContainer}>
-            {/* Viewfinder Image State */}
-            {isCameraActive ? (
-              <CameraView
-                style={styles.viewfinderImg}
-                ref={cameraRef}
-                facing="back"
-              >
-                {/* Overlay with shutter button to take a photo */}
-                <Pressable style={styles.cameraCaptureOverlay} onPress={handleTakePhoto}>
-                  <View style={styles.cameraShutterButton}>
-                    <View style={styles.cameraShutterInner} />
-                  </View>
-                  <Text style={styles.cameraCaptureInstruction}>Tap shutter button to snap & scan</Text>
-                </Pressable>
-              </CameraView>
-            ) : (
-              selectedFood ? (
-                <Image source={{ uri: selectedFood.image }} style={styles.viewfinderImg} />
-              ) : (
-                <Image
-                  source={{ uri: 'https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=600&q=80' }}
-                  style={styles.viewfinderImg}
-                />
-              )
-            )}
-
-            {/* Sweep Laser line overlay */}
-            {scannerMode === 'scanning' && (
-              <Animated.View
-                style={[styles.sweepLaser, { transform: [{ translateY: laserTranslateY }] }]}
-              />
-            )}
-
-            {/* Glow reticle border */}
-            {(scannerMode === 'idle' || scannerMode === 'scanning') && (
-              <Animated.View
-                style={[
-                  styles.glowReticle,
-                  scannerMode === 'scanning' && styles.glowReticleScanning,
-                  { transform: [{ scale: reticleScale }] }
-                ]}
-              />
-            )}
-
-            {/* Bounding Coordinate box overlays */}
-            {scannerMode === 'analyzed' &&
-              selectedFood?.components &&
-              selectedFood.components.map((comp, idx) => (
-                <View
-                  key={idx}
-                  style={[
-                    styles.boundingBox,
-                    {
-                      left: `${comp.x}%`,
-                      top: `${comp.y}%`,
-                      width: `${comp.w}%`,
-                      height: `${comp.h}%`
-                    }
-                  ]}
-                >
-                  <View style={styles.boundingBoxDot} />
-                  <View style={styles.boundingBoxTag}>
-                    <Text style={styles.boundingBoxTagText}>{comp.label}</Text>
-                  </View>
-                </View>
-              ))}
-
-            {/* Simulated Live Scan Banner */}
-            {scannerMode === 'scanning' && (
-              <View style={styles.bannerOverlay}>
-                <ActivityIndicator size="small" color="#bf5af2" />
-                <Text style={styles.bannerText}>{ANALYSIS_STEPS[analysisStepIndex]}</Text>
-              </View>
-            )}
-
-            {/* Bounding box success overlay tag */}
-            {scannerMode === 'analyzed' && (
-              <View style={[styles.bannerOverlay, styles.bannerOverlaySuccess]}>
-                <Ionicons name="checkmark-circle" size={16} color="#30d158" />
-                <Text style={[styles.bannerText, { color: '#ffffff' }]}>
-                  {selectedFood?.name} identified!
-                </Text>
-              </View>
-            )}
-          </View>
-        </View>
-
-        {/* Preset Selector Panel */}
-        <View style={styles.presetsSelectorHeader}>
-          <Text style={[styles.presetsSelectorTitle, { color: colors.text }]}>Or Tap Presets to Scan</Text>
-          <Text style={[styles.presetsSelectorSub, { color: colors.textSecondary }]}>
-            Simulate calorie portions scanner instantly
-          </Text>
-        </View>
-
-        <View style={styles.presetsSelectorGrid}>
-          {FOOD_PRESETS.map((food) => (
+          {/* Quick Actions (Camera / Upload) */}
+          <View style={styles.controlsRow}>
             <Pressable
-              key={food.id}
+              nativeID="scan-live-camera"
+              onPress={handleStartCamera}
               style={[
-                styles.gridCard,
-                { backgroundColor: colors.backgroundElement },
-                selectedFood?.id === food.id && { borderColor: '#bf5af2', borderWidth: 2 }
+                styles.controlBtn,
+                isCameraActive && styles.controlBtnActive
               ]}
-              onPress={() => triggerScan(food)}
             >
-              <Image source={{ uri: food.image }} style={styles.gridCardImg} />
-              <View style={styles.gridCardInfo}>
-                <Text style={[styles.gridCardTitle, { color: colors.text }]} numberOfLines={1}>
-                  {food.name}
-                </Text>
-                <Text style={[styles.gridCardCal, { color: colors.textSecondary }]}>
-                  {food.calories} kcal • {food.macroType}
-                </Text>
+              <GradientView colors={Gradients.cool} style={styles.controlIconCircle}>
+                <Ionicons name="camera" size={18} color="#04121A" />
+              </GradientView>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.controlBtnTitle, { fontSize: fs(14) }]}>Live Camera</Text>
+                <Text style={[styles.controlBtnSub, { fontSize: fs(11) }]}>Snap with viewport</Text>
               </View>
             </Pressable>
-          ))}
-        </View>
-      </ScrollView>
 
-      {/* --- APPLE SLIDING BOTTOM SHEET --- */}
+            <Pressable
+              nativeID="scan-upload-photo"
+              onPress={handlePickImage}
+              style={styles.controlBtn}
+            >
+              <GradientView colors={Gradients.violet} style={styles.controlIconCircle}>
+                <Ionicons name="image" size={18} color="#04121A" />
+              </GradientView>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.controlBtnTitle, { fontSize: fs(14) }]}>Upload Photo</Text>
+                <Text style={[styles.controlBtnSub, { fontSize: fs(11) }]}>Pick from gallery</Text>
+              </View>
+            </Pressable>
+          </View>
+
+          {/* Viewfinder Card */}
+          <View style={styles.viewfinderCard}>
+            <View style={[styles.viewfinderContainer, { height: sz(isTablet ? 320 : 250) }]}>
+              {isCameraActive ? (
+                <CameraView style={styles.viewfinderImg} ref={cameraRef} facing="back">
+                  <Pressable style={styles.cameraShutterOverlay} onPress={handleTakePhoto}>
+                    <View style={styles.cameraShutterOuter}>
+                      <View style={styles.cameraShutterInner} />
+                    </View>
+                    <Text style={styles.cameraShutterText}>Tap shutter to capture & scan</Text>
+                  </Pressable>
+                </CameraView>
+              ) : (
+                <Image
+                  source={{ uri: selectedFood ? selectedFood.image : (capturedImageUri || DEFAULT_FOOD_IMAGE) }}
+                  style={styles.viewfinderImg}
+                  contentFit="cover"
+                  transition={300}
+                />
+              )}
+
+              {/* Sweeping Laser Effect */}
+              {scannerMode === 'scanning' && (
+                <Animated.View
+                  style={[styles.sweepLaser, { transform: [{ translateY: laserTranslateY }] }]}
+                />
+              )}
+
+              {/* Reticle Overlay */}
+              {(scannerMode === 'idle' || scannerMode === 'scanning') && (
+                <Animated.View
+                  style={[
+                    styles.glowReticle,
+                    scannerMode === 'scanning' && styles.glowReticleActive,
+                    { transform: [{ scale: reticleScale }] },
+                  ]}
+                />
+              )}
+
+              {/* Identified Component Overlays */}
+              {scannerMode === 'analyzed' &&
+                selectedFood?.components &&
+                selectedFood.components.map((comp, idx) => (
+                  <View
+                    key={idx}
+                    style={[
+                      styles.boundingBox,
+                      {
+                        left: `${comp.x}%`,
+                        top: `${comp.y}%`,
+                        width: `${comp.w}%`,
+                        height: `${comp.h}%`,
+                      },
+                    ]}
+                  >
+                    <View style={styles.boundingDot} />
+                    <View style={styles.boundingTag}>
+                      <Text style={styles.boundingTagText}>{comp.label}</Text>
+                    </View>
+                  </View>
+                ))}
+
+              {/* Scanner Status Toast */}
+              {scannerMode === 'scanning' && (
+                <View style={styles.bannerOverlay}>
+                  <ActivityIndicator size="small" color={Palette.cyan} />
+                  <Text style={styles.bannerText}>{ANALYSIS_STEPS[analysisStepIndex]}</Text>
+                </View>
+              )}
+
+              {scannerMode === 'analyzed' && (
+                <View style={[styles.bannerOverlay, styles.bannerSuccess]}>
+                  <Ionicons name="checkmark-circle" size={18} color={Palette.emerald} />
+                  <Text style={[styles.bannerText, { color: '#ffffff' }]}>
+                    {selectedFood?.name} identified!
+                  </Text>
+                </View>
+              )}
+            </View>
+          </View>
+
+          {/* Quick Simulation Presets */}
+          <SectionHeader
+            title="Instant Simulation Presets"
+            subtitle="Or choose a verified dish to run neural breakdown"
+          />
+
+          {isTablet ? (
+            <View style={styles.wrapGrid}>
+              {FOOD_PRESETS.map((food) => (
+                <Pressable
+                  key={food.id}
+                  style={({ pressed }) => [
+                    styles.presetCard,
+                    { width: presetCardWidth, height: presetCardWidth * 0.85, transform: [{ scale: pressed ? 0.97 : 1 }] },
+                    selectedFood?.id === food.id && styles.presetCardActive,
+                  ]}
+                  onPress={() => triggerScan(food)}
+                >
+                  <Image source={{ uri: food.image }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                  <GradientView
+                    colors={['rgba(6,10,19,0)', 'rgba(6,10,19,0.92)']}
+                    start={{ x: 0, y: 0.2 }}
+                    end={{ x: 0, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <View style={styles.presetBadge}>
+                    <Text style={styles.presetBadgeText}>{food.calories} kcal</Text>
+                  </View>
+                  <View style={styles.presetInfo}>
+                    <Text style={[styles.presetTitle, { fontSize: fs(13) }]} numberOfLines={2}>
+                      {food.name}
+                    </Text>
+                    <Text style={[styles.presetSub, { fontSize: fs(11) }]}>{food.macroType}</Text>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ marginHorizontal: -gutter }}
+              contentContainerStyle={{ paddingHorizontal: gutter, gap: 12 }}
+            >
+              {FOOD_PRESETS.map((food) => (
+                <Pressable
+                  key={food.id}
+                  style={({ pressed }) => [
+                    styles.presetCard,
+                    { width: presetCardWidth, height: presetCardWidth * 1.05, transform: [{ scale: pressed ? 0.97 : 1 }] },
+                    selectedFood?.id === food.id && styles.presetCardActive,
+                  ]}
+                  onPress={() => triggerScan(food)}
+                >
+                  <Image source={{ uri: food.image }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                  <GradientView
+                    colors={['rgba(6,10,19,0)', 'rgba(6,10,19,0.92)']}
+                    start={{ x: 0, y: 0.2 }}
+                    end={{ x: 0, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <View style={styles.presetBadge}>
+                    <Text style={styles.presetBadgeText}>{food.calories} kcal</Text>
+                  </View>
+                  <View style={styles.presetInfo}>
+                    <Text style={[styles.presetTitle, { fontSize: fs(13) }]} numberOfLines={2}>
+                      {food.name}
+                    </Text>
+                    <Text style={[styles.presetSub, { fontSize: fs(11) }]}>{food.macroType}</Text>
+                  </View>
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
+        </ScrollView>
+      </SafeAreaView>
+
+      {/* Floating Bottom Sheet Form */}
       {showSheet && selectedFood && (
         <Animated.View
           style={[
-            styles.bottomSheetContainer,
-            {
-              backgroundColor: colors.backgroundElement,
-              transform: [{ translateY: sheetAnim }]
-            }
+            styles.sheetContainer,
+            { transform: [{ translateY: sheetAnim }] },
           ]}
         >
-          {/* Grabber indicator */}
-          <View style={[styles.sheetGrabber, { backgroundColor: colors.backgroundSelected }]} />
+          <View style={styles.sheetHandle} />
 
           <ScrollView
-            style={{ maxHeight: Dimensions.get('window').height * 0.70 }}
+            style={{ maxHeight: Dimensions.get('window').height * 0.72 }}
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: Spacing.four }}
+            contentContainerStyle={{ paddingBottom: 24, gap: 16 }}
           >
             {/* Sheet Header */}
             <View style={styles.sheetHeader}>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.sheetCategory, { color: '#bf5af2' }]}>
-                  {selectedFood.category}
-                </Text>
+                <Text style={styles.sheetCategory}>{selectedFood.category}</Text>
                 {isCustomMeal ? (
                   <TextInput
-                    style={[styles.sheetTitleInput, { color: colors.text, borderBottomColor: '#bf5af2', borderBottomWidth: 1.5 }]}
+                    style={[styles.sheetTitleInput, { fontSize: fs(22) }]}
                     value={customMealName}
                     onChangeText={setCustomMealName}
-                    placeholder="Name your meal..."
-                    placeholderTextColor={colors.textSecondary}
+                    placeholder="Meal name..."
+                    placeholderTextColor={Palette.textMuted}
                   />
                 ) : (
-                  <Text style={[styles.sheetTitle, { color: colors.text }]}>{selectedFood.name}</Text>
+                  <Text style={[styles.sheetTitle, { fontSize: fs(22) }]}>{selectedFood.name}</Text>
                 )}
               </View>
-              <Pressable style={styles.sheetCloseBtn} onPress={() => setShowSheet(false)}>
-                <Ionicons name="close" size={22} color={colors.text} />
+              <Pressable
+                hitSlop={10}
+                style={styles.sheetCloseBtn}
+                onPress={() => setShowSheet(false)}
+              >
+                <Ionicons name="close" size={20} color={Palette.text} />
               </Pressable>
             </View>
 
-            {/* Correction UI */}
+            {/* Quick Correction Search Toggle */}
             {!isSearching ? (
-              <View style={[styles.correctionRow, { backgroundColor: colors.backgroundSelected + '20' }]}>
-                <Text style={[styles.correctionText, { color: colors.textSecondary }]}>
-                  Incorrect food identification?
-                </Text>
-                <Pressable style={styles.correctionBtn} onPress={() => { setIsSearching(true); setSearchQuery(''); }}>
-                  <Ionicons name="search" size={12} color="#ffffff" />
-                  <Text style={styles.correctionBtnText}>Correct It</Text>
+              <View style={styles.correctionBanner}>
+                <Text style={styles.correctionText}>Incorrect food identification?</Text>
+                <Pressable
+                  style={styles.correctionPill}
+                  onPress={() => {
+                    setIsSearching(true);
+                    setSearchQuery('');
+                  }}
+                >
+                  <Ionicons name="search" size={12} color={Palette.cyan} />
+                  <Text style={styles.correctionPillText}>Correct it</Text>
                 </Pressable>
               </View>
             ) : (
-              <View style={styles.searchContainer}>
-                <View style={styles.searchActionsRow}>
+              <View style={styles.searchPanel}>
+                <View style={styles.searchInputRow}>
                   <TextInput
-                    style={[styles.searchInput, { color: colors.text, backgroundColor: colors.backgroundSelected, borderColor: colors.backgroundSelected, flex: 1 }]}
-                    placeholder="Search database..."
-                    placeholderTextColor={colors.textSecondary}
+                    style={styles.searchInput}
+                    placeholder="Search foods (e.g., Grilled Chicken)..."
+                    placeholderTextColor={Palette.textMuted}
                     value={searchQuery}
                     onChangeText={setSearchQuery}
                     autoFocus
                   />
-                  <Pressable style={styles.cancelSearchBtn} onPress={() => setIsSearching(false)}>
-                    <Text style={[styles.cancelSearchText, { color: '#ff453a' }]}>Cancel</Text>
+                  <Pressable
+                    style={styles.searchActionBtn}
+                    onPress={handleSearchDatabase}
+                    disabled={isSearchingApi}
+                  >
+                    {isSearchingApi ? (
+                      <ActivityIndicator size="small" color="#04121A" />
+                    ) : (
+                      <Ionicons name="search" size={16} color="#04121A" />
+                    )}
                   </Pressable>
-                  <Pressable style={styles.customMealBtn} onPress={handleCreateCustomMeal}>
-                    <Ionicons name="create" size={13} color="#ffffff" />
-                    <Text style={styles.customMealBtnText}>Custom</Text>
+                  <Pressable
+                    style={styles.customActionBtn}
+                    onPress={handleCreateCustomMeal}
+                  >
+                    <Ionicons name="create" size={16} color={Palette.violet} />
+                  </Pressable>
+                  <Pressable
+                    style={styles.cancelSearchBtn}
+                    onPress={() => setIsSearching(false)}
+                  >
+                    <Text style={styles.cancelSearchText}>Done</Text>
                   </Pressable>
                 </View>
-
-                {/* Filtered preset results */}
-                <ScrollView horizontal={false} nestedScrollEnabled style={{ maxHeight: 150 }} showsVerticalScrollIndicator={true}>
-                  <View style={styles.searchResultsGrid}>
-                    {FOOD_PRESETS.filter(food =>
-                      food.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                      food.category.toLowerCase().includes(searchQuery.toLowerCase())
-                    ).map(food => (
-                      <Pressable
-                        key={food.id}
-                        style={[styles.searchResultCard, { backgroundColor: colors.backgroundSelected, borderColor: colors.backgroundSelected }]}
-                        onPress={() => {
-                          setSelectedFood(food);
-                          setIsSearching(false);
-                        }}
-                      >
-                        <Image source={{ uri: food.image }} style={styles.searchResultImg} />
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.searchResultName, { color: colors.text }]}>{food.name}</Text>
-                          <Text style={[styles.searchResultCat, { color: colors.textSecondary }]}>{food.category} • {food.calories} kcal</Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
-                      </Pressable>
-                    ))}
-                  </View>
-                </ScrollView>
               </View>
             )}
 
-            {/* Nutrients Sheet Values Grid */}
-            <View style={styles.sheetNutriGrid}>
-              <View style={styles.sheetNutriCol}>
-                <Text style={[styles.sheetNutriValue, { color: '#bf5af2' }]}>{liveCals}</Text>
-                <Text style={[styles.sheetNutriLabel, { color: colors.textSecondary }]}>Calories</Text>
+            {/* Macronutrients Grid in Sheet */}
+            <View style={styles.sheetMacroGrid}>
+              <View style={styles.sheetMacroCard}>
+                <Text style={[styles.sheetMacroVal, { color: Palette.emerald }]}>{liveCals}</Text>
+                <Text style={styles.sheetMacroLabel}>Calories</Text>
               </View>
-
-              <View style={styles.sheetNutriCol}>
-                <Text style={[styles.sheetNutriValue, { color: '#0a84ff' }]}>{liveProt}g</Text>
-                <Text style={[styles.sheetNutriLabel, { color: colors.textSecondary }]}>Protein</Text>
+              <View style={styles.sheetMacroCard}>
+                <Text style={[styles.sheetMacroVal, { color: Palette.cyan }]}>{liveProt}g</Text>
+                <Text style={styles.sheetMacroLabel}>Protein</Text>
               </View>
-
-              <View style={styles.sheetNutriCol}>
-                <Text style={[styles.sheetNutriValue, { color: '#ff9f0a' }]}>{liveCarbs}g</Text>
-                <Text style={[styles.sheetNutriLabel, { color: colors.textSecondary }]}>Carbs</Text>
+              <View style={styles.sheetMacroCard}>
+                <Text style={[styles.sheetMacroVal, { color: Palette.amber }]}>{liveCarbs}g</Text>
+                <Text style={styles.sheetMacroLabel}>Carbs</Text>
               </View>
-
-              <View style={styles.sheetNutriCol}>
-                <Text style={[styles.sheetNutriValue, { color: '#30d158' }]}>{liveFats}g</Text>
-                <Text style={[styles.sheetNutriLabel, { color: colors.textSecondary }]}>Fats</Text>
+              <View style={styles.sheetMacroCard}>
+                <Text style={[styles.sheetMacroVal, { color: Palette.pink }]}>{liveFats}g</Text>
+                <Text style={styles.sheetMacroLabel}>Fats</Text>
               </View>
             </View>
 
-            {/* Ingredients Editor List Section */}
-            <View style={styles.sectionHeaderRow}>
-              <Text style={[styles.sectionHeaderTitle, { color: colors.text }]}>Meal Ingredients</Text>
-              <Text style={{ fontSize: 11, fontWeight: '600', color: colors.textSecondary }}>Adjust amounts below</Text>
+            {/* Ingredients Editor List */}
+            <View style={styles.sheetSectionHeader}>
+              <Text style={styles.sheetSectionTitle}>Ingredients Breakdown</Text>
+              <Text style={styles.sheetSectionSub}>Fine-tune portions or add items</Text>
             </View>
 
-            <View style={styles.ingredientsList}>
+            <View style={{ gap: 8 }}>
               {activeComponents.map((comp, idx) => {
                 const port = ingredientPortions[idx] ?? 1.0;
-                const calcCals = Math.round(comp.calories * port);
+                const cals = Math.round(comp.calories * port);
                 return (
-                  <View key={idx} style={[styles.ingredientRow, { backgroundColor: colors.backgroundSelected }]}>
-                    <Text style={[styles.ingredientLabel, { color: colors.text }]} numberOfLines={2}>
+                  <View key={idx} style={styles.ingredientCard}>
+                    <Text style={styles.ingredientName} numberOfLines={1}>
                       {comp.label}
                     </Text>
                     <View style={styles.ingredientControls}>
-                      <Pressable style={styles.controlBtn} onPress={() => handlePortionChange(idx, -0.1)}>
-                        <Text style={[styles.controlBtnText, { color: colors.text }]}>-</Text>
+                      <Pressable
+                        style={styles.portionBtn}
+                        onPress={() => handlePortionChange(idx, -0.1)}
+                      >
+                        <Text style={styles.portionBtnText}>−</Text>
                       </Pressable>
-                      <Text style={[styles.portionText, { color: colors.text }]}>{port.toFixed(1)}x</Text>
-                      <Pressable style={styles.controlBtn} onPress={() => handlePortionChange(idx, 0.1)}>
-                        <Text style={[styles.controlBtnText, { color: colors.text }]}>+</Text>
+                      <Text style={styles.portionValue}>{port.toFixed(1)}x</Text>
+                      <Pressable
+                        style={styles.portionBtn}
+                        onPress={() => handlePortionChange(idx, 0.1)}
+                      >
+                        <Text style={styles.portionBtnText}>+</Text>
                       </Pressable>
-                      <Text style={[styles.ingredientCals, { color: '#bf5af2' }]}>{calcCals} kcal</Text>
-                      <Pressable style={styles.deleteIngredientBtn} onPress={() => handleDeleteIngredient(idx)}>
-                        <Ionicons name="trash-outline" size={15} color="#ff453a" />
+                      <Text style={styles.ingredientCalories}>{cals} kcal</Text>
+                      <Pressable
+                        hitSlop={6}
+                        onPress={() => handleDeleteIngredient(idx)}
+                      >
+                        <Ionicons name="trash-outline" size={15} color={Palette.red} />
                       </Pressable>
                     </View>
                   </View>
@@ -861,722 +768,645 @@ export default function ScanScreen() {
               })}
             </View>
 
-            {/* Add Custom Ingredient Trigger */}
+            {/* Add Custom Ingredient Toggle */}
             {!showAddCustomIngredient ? (
               <Pressable
-                style={[styles.addCustomBtn, { borderColor: '#bf5af2', backgroundColor: colors.backgroundSelected + '20' }]}
+                style={styles.addIngredientTrigger}
                 onPress={() => setShowAddCustomIngredient(true)}
               >
-                <Ionicons name="add" size={16} color="#bf5af2" />
-                <Text style={[styles.addCustomBtnText, { color: '#bf5af2' }]}>Add Custom Ingredient</Text>
+                <Ionicons name="add" size={16} color={Palette.cyan} />
+                <Text style={styles.addIngredientTriggerText}>Add Custom Ingredient</Text>
               </Pressable>
             ) : (
-              <View style={[styles.customIngredientForm, { backgroundColor: colors.backgroundSelected, borderColor: colors.backgroundSelected }]}>
-                <Text style={[styles.customFormTitle, { color: colors.text }]}>New Custom Ingredient</Text>
-                
-                <View style={{ gap: Spacing.two }}>
-                  <View style={{ gap: 4 }}>
-                    <Text style={[styles.formInputLabel, { color: colors.textSecondary }]}>Ingredient Name</Text>
-                    <TextInput
-                      style={[styles.customFormInput, { color: colors.text, borderColor: colors.backgroundSelected, backgroundColor: colors.backgroundElement }]}
-                      placeholder="e.g., Cheddar Cheese Slice"
-                      placeholderTextColor={colors.textSecondary}
-                      value={newIngredientLabel}
-                      onChangeText={setNewIngredientLabel}
-                    />
-                  </View>
-
-                  <View style={styles.formInputRow}>
-                    <View style={styles.formInputCol}>
-                      <Text style={[styles.formInputLabel, { color: colors.textSecondary }]}>Calories (kcal)</Text>
-                      <TextInput
-                        style={[styles.customFormInput, { color: colors.text, borderColor: colors.backgroundSelected, backgroundColor: colors.backgroundElement }]}
-                        placeholder="120"
-                        placeholderTextColor={colors.textSecondary}
-                        keyboardType="numeric"
-                        value={newIngredientCals}
-                        onChangeText={setNewIngredientCals}
-                      />
-                    </View>
-                    <View style={styles.formInputCol}>
-                      <Text style={[styles.formInputLabel, { color: colors.textSecondary }]}>Protein (g)</Text>
-                      <TextInput
-                        style={[styles.customFormInput, { color: colors.text, borderColor: colors.backgroundSelected, backgroundColor: colors.backgroundElement }]}
-                        placeholder="8"
-                        placeholderTextColor={colors.textSecondary}
-                        keyboardType="numeric"
-                        value={newIngredientProt}
-                        onChangeText={newIngredientProtText => setNewIngredientProt(newIngredientProtText)}
-                      />
-                    </View>
-                  </View>
-
-                  <View style={styles.formInputRow}>
-                    <View style={styles.formInputCol}>
-                      <Text style={[styles.formInputLabel, { color: colors.textSecondary }]}>Carbs (g)</Text>
-                      <TextInput
-                        style={[styles.customFormInput, { color: colors.text, borderColor: colors.backgroundSelected, backgroundColor: colors.backgroundElement }]}
-                        placeholder="1"
-                        placeholderTextColor={colors.textSecondary}
-                        keyboardType="numeric"
-                        value={newIngredientCarbs}
-                        onChangeText={newIngredientCarbsText => setNewIngredientCarbs(newIngredientCarbsText)}
-                      />
-                    </View>
-                    <View style={styles.formInputCol}>
-                      <Text style={[styles.formInputLabel, { color: colors.textSecondary }]}>Fats (g)</Text>
-                      <TextInput
-                        style={[styles.customFormInput, { color: colors.text, borderColor: colors.backgroundSelected, backgroundColor: colors.backgroundElement }]}
-                        placeholder="10"
-                        placeholderTextColor={colors.textSecondary}
-                        keyboardType="numeric"
-                        value={newIngredientFats}
-                        onChangeText={newIngredientFatsText => setNewIngredientFats(newIngredientFatsText)}
-                      />
-                    </View>
-                  </View>
+              <View style={styles.addIngredientBox}>
+                <Text style={styles.addIngredientTitle}>New Ingredient</Text>
+                <TextInput
+                  style={styles.addInput}
+                  placeholder="Ingredient name (e.g. Avocado)"
+                  placeholderTextColor={Palette.textMuted}
+                  value={newIngredientLabel}
+                  onChangeText={setNewIngredientLabel}
+                />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TextInput
+                    style={[styles.addInput, { flex: 1 }]}
+                    placeholder="Calories"
+                    placeholderTextColor={Palette.textMuted}
+                    keyboardType="numeric"
+                    value={newIngredientCals}
+                    onChangeText={setNewIngredientCals}
+                  />
+                  <TextInput
+                    style={[styles.addInput, { flex: 1 }]}
+                    placeholder="Protein (g)"
+                    placeholderTextColor={Palette.textMuted}
+                    keyboardType="numeric"
+                    value={newIngredientProt}
+                    onChangeText={setNewIngredientProt}
+                  />
                 </View>
-
-                <View style={styles.formActionsRow}>
-                  <Pressable style={styles.formCancelBtn} onPress={() => setShowAddCustomIngredient(false)}>
-                    <Text style={[styles.formCancelText, { color: colors.textSecondary }]}>Cancel</Text>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TextInput
+                    style={[styles.addInput, { flex: 1 }]}
+                    placeholder="Carbs (g)"
+                    placeholderTextColor={Palette.textMuted}
+                    keyboardType="numeric"
+                    value={newIngredientCarbs}
+                    onChangeText={setNewIngredientCarbs}
+                  />
+                  <TextInput
+                    style={[styles.addInput, { flex: 1 }]}
+                    placeholder="Fats (g)"
+                    placeholderTextColor={Palette.textMuted}
+                    keyboardType="numeric"
+                    value={newIngredientFats}
+                    onChangeText={setNewIngredientFats}
+                  />
+                </View>
+                <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'flex-end', marginTop: 4 }}>
+                  <Pressable
+                    style={styles.miniCancelBtn}
+                    onPress={() => setShowAddCustomIngredient(false)}
+                  >
+                    <Text style={styles.miniCancelText}>Cancel</Text>
                   </Pressable>
-                  <Pressable style={styles.formAddBtn} onPress={handleAddIngredient}>
-                    <Text style={styles.formAddText}>Add Item</Text>
+                  <Pressable
+                    style={styles.miniAddBtn}
+                    onPress={handleAddIngredient}
+                  >
+                    <Text style={styles.miniAddText}>Add Item</Text>
                   </Pressable>
                 </View>
               </View>
             )}
 
-            {/* Category of meal type */}
-            <Text style={[styles.mealCategoryLabel, { color: colors.text }]}>Select Meal Category</Text>
-            <View style={styles.mealSelectorRow}>
-              {(['breakfast', 'lunch', 'dinner', 'snack'] as const).map((type) => (
-                <Pressable
-                  key={type}
-                  style={[
-                    styles.mealSelectBtn,
-                    { backgroundColor: colors.backgroundSelected },
-                    selectedMealType === type && { backgroundColor: '#30d158' }
-                  ]}
-                  onPress={() => setSelectedMealType(type)}
-                >
-                  <Text
-                    style={[
-                      styles.mealSelectBtnText,
-                      { color: colors.text },
-                      selectedMealType === type && { color: '#ffffff', fontWeight: 'bold' }
-                    ]}
-                  >
-                    {type.charAt(0).toUpperCase() + type.slice(1)}
-                  </Text>
-                </Pressable>
-              ))}
+            {/* Select Meal Slot */}
+            <View style={{ gap: 8 }}>
+              <Text style={styles.sheetSectionTitle}>Select Meal Slot</Text>
+              <View style={styles.mealSlotRow}>
+                {(['breakfast', 'lunch', 'dinner', 'snack'] as const).map((type) => {
+                  const meta = MealTypeStyle[type];
+                  const active = selectedMealType === type;
+                  return (
+                    <Pressable
+                      key={type}
+                      style={[
+                        styles.mealSlotBtn,
+                        active && { backgroundColor: meta.color, borderColor: meta.color }
+                      ]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setSelectedMealType(type);
+                      }}
+                    >
+                      <Ionicons
+                        name={meta.icon as any}
+                        size={15}
+                        color={active ? '#04121A' : Palette.textSecondary}
+                      />
+                      <Text
+                        style={[
+                          styles.mealSlotText,
+                          { color: active ? '#04121A' : Palette.text }
+                        ]}
+                      >
+                        {meta.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
 
-            {/* Confirm btn */}
-            <Pressable style={styles.sheetLogConfirmBtn} onPress={handleConfirmLog}>
-              <Ionicons name="checkmark-done" size={20} color="#ffffff" />
-              <Text style={styles.sheetLogConfirmBtnText}>Log Meal to Dashboard</Text>
-            </Pressable>
+            {/* Final Action Button */}
+            <GradientButton
+              id="confirm-log-meal"
+              label={`Log ${liveCals} kcal to Hub`}
+              icon="checkmark-done"
+              size="lg"
+              colors={Gradients.primary}
+              onPress={handleConfirmLog}
+            />
           </ScrollView>
         </Animated.View>
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  rootContainer: {
-    flex: 1
-  },
-  topHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.three
-  },
-  headerDate: {
-    fontSize: 12,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-    marginTop: 2
+  root: {
+    flex: 1,
+    backgroundColor: Palette.bg,
   },
   scrollContent: {
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
-    maxWidth: MaxContentWidth,
+    width: '100%',
     alignSelf: 'center',
-    width: '100%'
+    gap: 16,
+  },
+  controlsRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  controlBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: Palette.card,
+    borderColor: Palette.border,
+    borderWidth: 1,
+    borderRadius: Radius.lg,
+    padding: 14,
+  },
+  controlBtnActive: {
+    borderColor: Palette.cyan,
+    backgroundColor: 'rgba(34, 211, 238, 0.08)',
+  },
+  controlIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  controlBtnTitle: {
+    color: Palette.text,
+    fontWeight: '800',
+  },
+  controlBtnSub: {
+    color: Palette.textSecondary,
+    fontWeight: '500',
+    marginTop: 2,
   },
   viewfinderCard: {
     alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing.four
   },
   viewfinderContainer: {
     width: '100%',
-    height: 240,
-    borderRadius: 28,
+    borderRadius: Radius.xl,
     overflow: 'hidden',
     position: 'relative',
     backgroundColor: '#000000',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 15,
-    elevation: 6
+    borderWidth: 1.5,
+    borderColor: Palette.borderStrong,
   },
   viewfinderImg: {
     width: '100%',
     height: '100%',
-    opacity: 0.8
+  },
+  cameraShutterOverlay: {
+    ...StyleSheet.absoluteFill,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    paddingBottom: 20,
+    backgroundColor: 'rgba(0,0,0,0.25)',
+  },
+  cameraShutterOuter: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    borderWidth: 4,
+    borderColor: '#ffffff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.2)',
+  },
+  cameraShutterInner: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: '#ffffff',
+  },
+  cameraShutterText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 8,
+    textShadowColor: 'rgba(0,0,0,0.8)',
+    textShadowRadius: 6,
   },
   sweepLaser: {
     position: 'absolute',
     left: 0,
     right: 0,
-    height: 4,
-    backgroundColor: '#bf5af2',
-    shadowColor: '#bf5af2',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
-    shadowRadius: 8,
-    elevation: 3
+    height: 3,
+    backgroundColor: Palette.cyan,
+    shadowColor: Palette.cyan,
+    shadowOpacity: 0.9,
+    shadowRadius: 10,
+    elevation: 4,
   },
   glowReticle: {
     position: 'absolute',
     alignSelf: 'center',
-    top: 40,
-    width: 160,
-    height: 160,
+    top: '20%',
+    width: 170,
+    height: 170,
     borderWidth: 2,
-    borderColor: '#ffffff',
-    borderRadius: 24,
-    opacity: 0.35
+    borderColor: 'rgba(255,255,255,0.4)',
+    borderRadius: Radius.lg,
   },
-  glowReticleScanning: {
-    borderColor: '#bf5af2',
-    borderWidth: 2.5,
-    opacity: 0.95
+  glowReticleActive: {
+    borderColor: Palette.cyan,
+    shadowColor: Palette.cyan,
+    shadowOpacity: 0.8,
+    shadowRadius: 12,
   },
   boundingBox: {
     position: 'absolute',
     borderWidth: 2,
-    borderColor: '#bf5af2',
-    borderRadius: 8,
+    borderColor: Palette.cyan,
+    borderRadius: Radius.sm,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#bf5af2',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
-    shadowRadius: 4
+    backgroundColor: 'rgba(34, 211, 238, 0.1)',
   },
-  boundingBoxDot: {
+  boundingDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#ffffff'
+    backgroundColor: '#ffffff',
   },
-  boundingBoxTag: {
+  boundingTag: {
     position: 'absolute',
-    bottom: -18,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
-    borderRadius: 4,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderWidth: 0.5,
-    borderColor: 'rgba(255, 255, 255, 0.2)'
+    bottom: -22,
+    backgroundColor: 'rgba(6, 10, 19, 0.85)',
+    borderColor: Palette.border,
+    borderWidth: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: Radius.pill,
   },
-  boundingBoxTagText: {
+  boundingTagText: {
     color: '#ffffff',
-    fontSize: 8,
-    fontWeight: '700'
+    fontSize: 10,
+    fontWeight: '700',
   },
   bannerOverlay: {
     position: 'absolute',
-    bottom: Spacing.three,
+    bottom: 14,
     alignSelf: 'center',
-    backgroundColor: 'rgba(0,0,0,0.82)',
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.four,
-    borderRadius: 20,
+    backgroundColor: 'rgba(6, 10, 19, 0.88)',
+    borderColor: Palette.border,
+    borderWidth: 1,
+    borderRadius: Radius.pill,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)'
   },
-  bannerOverlaySuccess: {
-    borderColor: 'rgba(48, 209, 88, 0.3)',
-    backgroundColor: 'rgba(28, 28, 30, 0.95)'
+  bannerSuccess: {
+    borderColor: 'rgba(52, 211, 153, 0.4)',
+    backgroundColor: 'rgba(6, 10, 19, 0.94)',
   },
   bannerText: {
-    color: '#bf5af2',
+    color: Palette.text,
     fontSize: 12,
-    fontWeight: '700'
+    fontWeight: '700',
   },
-  presetsSelectorHeader: {
-    marginVertical: Spacing.two
-  },
-  presetsSelectorTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    letterSpacing: -0.3
-  },
-  presetsSelectorSub: {
-    fontSize: 12,
-    fontWeight: '500',
-    marginTop: 2
-  },
-  presetsSelectorGrid: {
+  wrapGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 12,
-    marginTop: Spacing.two
   },
-  gridCard: {
-    width: '48%',
-    borderRadius: 20,
+  presetCard: {
+    borderRadius: Radius.lg,
     overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.02)',
-    flexGrow: 1,
-    minWidth: 140
+    backgroundColor: Palette.bgElevated,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    justifyContent: 'flex-end',
   },
-  gridCardImg: {
-    width: '100%',
-    height: 100
+  presetCardActive: {
+    borderColor: Palette.cyan,
+    borderWidth: 2,
   },
-  gridCardInfo: {
-    padding: Spacing.three
+  presetBadge: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    backgroundColor: 'rgba(6, 10, 19, 0.75)',
+    borderColor: 'rgba(52, 211, 153, 0.4)',
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
   },
-  gridCardTitle: {
-    fontSize: 13,
-    fontWeight: '700'
+  presetBadgeText: {
+    color: Palette.emerald,
+    fontSize: 11,
+    fontWeight: '800',
   },
-  gridCardCal: {
-    fontSize: 10,
-    fontWeight: '500',
-    marginTop: 2
+  presetInfo: {
+    padding: 12,
   },
-  bottomSheetContainer: {
+  presetTitle: {
+    color: '#ffffff',
+    fontWeight: '800',
+  },
+  presetSub: {
+    color: Palette.textSecondary,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  sheetContainer: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.four,
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
+    backgroundColor: Palette.sheet,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    borderColor: Palette.borderStrong,
+    paddingHorizontal: 20,
+    paddingTop: 12,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: -10 },
-    shadowOpacity: 0.35,
-    shadowRadius: 16,
-    elevation: 8,
-    zIndex: 2000
+    shadowOpacity: 0.5,
+    shadowRadius: 20,
+    elevation: 10,
   },
-  sheetGrabber: {
-    width: 36,
+  sheetHandle: {
+    width: 44,
     height: 5,
     borderRadius: 3,
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
     alignSelf: 'center',
-    marginBottom: Spacing.two
+    marginBottom: 14,
   },
   sheetHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: Spacing.three
+    gap: 12,
   },
   sheetCategory: {
-    fontSize: 11,
-    fontWeight: '700',
+    color: Palette.cyan,
+    fontSize: 12,
+    fontWeight: '800',
     textTransform: 'uppercase',
-    letterSpacing: 0.5
+    letterSpacing: 0.8,
   },
   sheetTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    marginTop: 2
+    color: Palette.text,
+    fontWeight: '900',
+    letterSpacing: -0.5,
+    marginTop: 2,
+  },
+  sheetTitleInput: {
+    color: Palette.text,
+    fontWeight: '900',
+    letterSpacing: -0.5,
+    borderBottomWidth: 1.5,
+    borderBottomColor: Palette.cyan,
+    paddingVertical: 2,
   },
   sheetCloseBtn: {
-    padding: 4
-  },
-  sheetNutriGrid: {
-    flexDirection: 'row',
-    borderRadius: 20,
-    paddingVertical: Spacing.three,
-    backgroundColor: 'rgba(255,255,255,0.02)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.04)',
-    marginBottom: Spacing.three
-  },
-  sheetNutriCol: {
-    flex: 1,
-    alignItems: 'center'
-  },
-  sheetNutriValue: {
-    fontSize: 18,
-    fontWeight: '800'
-  },
-  sheetNutriLabel: {
-    fontSize: 10,
-    fontWeight: '600',
-    marginTop: 2
-  },
-  portionAdjusterBox: {
-    marginBottom: Spacing.three
-  },
-  portionLabelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: Spacing.two
-  },
-  portionTitle: {
-    fontSize: 13,
-    fontWeight: '700'
-  },
-  portionValueTag: {
-    fontSize: 13,
-    fontWeight: '700'
-  },
-  portionQuickButtonsRow: {
-    flexDirection: 'row',
-    gap: 6
-  },
-  portionQuickBtn: {
-    flex: 1,
-    paddingVertical: Spacing.two,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-  portionQuickBtnText: {
-    fontSize: 11,
-    fontWeight: '600'
-  },
-  mealCategoryLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    marginBottom: Spacing.two
-  },
-  mealSelectorRow: {
-    flexDirection: 'row',
-    gap: 6,
-    marginBottom: Spacing.four
-  },
-  mealSelectBtn: {
-    flex: 1,
-    paddingVertical: Spacing.two,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-  mealSelectBtnText: {
-    fontSize: 11,
-    fontWeight: '600'
-  },
-  sheetLogConfirmBtn: {
-    backgroundColor: '#bf5af2',
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: Spacing.three,
+    width: 32,
+    height: 32,
     borderRadius: 16,
-    gap: 6,
-    shadowColor: '#bf5af2',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 4
-  },
-  sheetLogConfirmBtnText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '800'
-  },
-  cameraCaptureOverlay: {
-    ...StyleSheet.absoluteFill,
-    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
-    paddingBottom: 16,
-    backgroundColor: 'rgba(0,0,0,0.1)'
-  },
-  cameraShutterButton: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    borderWidth: 4,
-    borderColor: '#ffffff',
     justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 4
   },
-  cameraShutterInner: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#ffffff'
-  },
-  cameraCaptureInstruction: {
-    color: '#ffffff',
-    fontSize: 10,
-    fontWeight: '700',
-    textShadowColor: 'rgba(0,0,0,0.8)',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 3
-  },
-  correctionRow: {
+  correctionBanner: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginVertical: Spacing.two,
-    padding: Spacing.two,
-    borderRadius: 12,
+    backgroundColor: 'rgba(34, 211, 238, 0.08)',
+    borderColor: 'rgba(34, 211, 238, 0.2)',
     borderWidth: 1,
-    borderColor: 'rgba(10, 132, 255, 0.1)'
+    borderRadius: Radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
   correctionText: {
+    color: Palette.textSecondary,
     fontSize: 12,
-    fontWeight: '600'
+    fontWeight: '600',
   },
-  correctionBtn: {
+  correctionPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#0a84ff',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 8
+    backgroundColor: 'rgba(34, 211, 238, 0.15)',
+    borderRadius: Radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
-  correctionBtnText: {
-    color: '#ffffff',
+  correctionPillText: {
+    color: Palette.cyan,
     fontSize: 11,
-    fontWeight: '700'
+    fontWeight: '800',
   },
-  searchContainer: {
-    marginVertical: Spacing.two,
-    gap: Spacing.two
+  searchPanel: {
+    gap: 8,
+  },
+  searchInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   searchInput: {
-    height: 40,
+    flex: 1,
+    backgroundColor: Palette.bgElevated,
+    borderColor: Palette.border,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: Spacing.three,
-    fontSize: 14
-  },
-  searchActionsRow: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center'
-  },
-  cancelSearchBtn: {
-    paddingVertical: 8,
+    borderRadius: Radius.md,
+    color: Palette.text,
     paddingHorizontal: 12,
-    borderRadius: 8
-  },
-  cancelSearchText: {
+    paddingVertical: 9,
     fontSize: 13,
-    fontWeight: '600'
   },
-  customMealBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#30d158',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8
-  },
-  customMealBtnText: {
-    color: '#ffffff',
-    fontSize: 13,
-    fontWeight: '700'
-  },
-  searchResultsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    maxHeight: 200,
-    paddingVertical: 4
-  },
-  searchResultCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    width: '100%',
-    padding: Spacing.two,
-    borderRadius: 10,
-    borderWidth: 1
-  },
-  searchResultImg: {
+  searchActionBtn: {
     width: 36,
     height: 36,
-    borderRadius: 8
-  },
-  searchResultName: {
-    fontSize: 13,
-    fontWeight: '700'
-  },
-  searchResultCat: {
-    fontSize: 10,
-    marginTop: 2
-  },
-  sheetTitleInput: {
-    fontSize: 20,
-    fontWeight: '800',
-    marginTop: 2,
-    paddingVertical: 2,
-    width: '80%'
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    borderRadius: Radius.md,
+    backgroundColor: Palette.cyan,
     alignItems: 'center',
-    marginTop: Spacing.two,
-    marginBottom: Spacing.two
+    justifyContent: 'center',
   },
-  sectionHeaderTitle: {
+  customActionBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: Radius.md,
+    backgroundColor: 'rgba(167, 139, 250, 0.15)',
+    borderColor: Palette.violet,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelSearchBtn: {
+    paddingHorizontal: 8,
+  },
+  cancelSearchText: {
+    color: Palette.textSecondary,
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  sheetMacroGrid: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  sheetMacroCard: {
+    flex: 1,
+    backgroundColor: Palette.card,
+    borderColor: Palette.border,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingVertical: 10,
+    alignItems: 'center',
+    gap: 2,
+  },
+  sheetMacroVal: {
+    fontSize: 18,
+    fontWeight: '900',
+  },
+  sheetMacroLabel: {
+    color: Palette.textSecondary,
+    fontSize: 10,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+  },
+  sheetSectionHeader: {
+    marginTop: 4,
+  },
+  sheetSectionTitle: {
+    color: Palette.text,
     fontSize: 14,
     fontWeight: '800',
-    letterSpacing: -0.2
   },
-  ingredientsList: {
-    gap: Spacing.two,
-    marginBottom: Spacing.three
+  sheetSectionSub: {
+    color: Palette.textSecondary,
+    fontSize: 11,
+    fontWeight: '500',
+    marginTop: 2,
   },
-  ingredientRow: {
+  ingredientCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    borderRadius: 12
+    backgroundColor: Palette.bgElevated,
+    borderColor: Palette.border,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 8,
   },
-  ingredientLabel: {
-    fontSize: 13,
-    fontWeight: '600',
+  ingredientName: {
     flex: 1,
-    marginRight: Spacing.two
+    color: Palette.text,
+    fontSize: 13,
+    fontWeight: '700',
   },
   ingredientControls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8
+    gap: 8,
   },
-  controlBtn: {
+  portionBtn: {
     width: 26,
     height: 26,
     borderRadius: 13,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center'
   },
-  controlBtnText: {
-    fontSize: 14,
-    fontWeight: '800'
+  portionBtnText: {
+    color: Palette.text,
+    fontSize: 15,
+    fontWeight: '800',
   },
-  portionText: {
+  portionValue: {
+    color: Palette.text,
     fontSize: 12,
-    fontWeight: '700',
-    minWidth: 32,
-    textAlign: 'center'
+    fontWeight: '800',
+    minWidth: 26,
+    textAlign: 'center',
   },
-  ingredientCals: {
-    fontSize: 13,
-    fontWeight: '700',
-    minWidth: 60,
-    textAlign: 'right'
+  ingredientCalories: {
+    color: Palette.cyan,
+    fontSize: 12,
+    fontWeight: '800',
   },
-  deleteIngredientBtn: {
-    padding: 4,
-    marginLeft: 4
-  },
-  addCustomBtn: {
+  addIngredientTrigger: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    paddingVertical: Spacing.two,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    marginBottom: Spacing.three
+    gap: 6,
+    borderWidth: 1.5,
+    borderColor: 'rgba(34, 211, 238, 0.3)',
+    borderRadius: Radius.md,
+    paddingVertical: 11,
+    backgroundColor: 'rgba(34, 211, 238, 0.06)',
   },
-  addCustomBtnText: {
-    fontSize: 12,
-    fontWeight: '700'
-  },
-  customIngredientForm: {
-    padding: Spacing.three,
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: Spacing.two,
-    marginBottom: Spacing.three
-  },
-  customFormTitle: {
+  addIngredientTriggerText: {
+    color: Palette.cyan,
     fontSize: 13,
-    fontWeight: '700',
-    marginBottom: 2
+    fontWeight: '800',
   },
-  formInputRow: {
-    flexDirection: 'row',
-    gap: Spacing.two
-  },
-  formInputCol: {
-    flex: 1,
-    gap: 4
-  },
-  formInputLabel: {
-    fontSize: 10,
-    fontWeight: '600'
-  },
-  customFormInput: {
-    height: 36,
+  addIngredientBox: {
+    backgroundColor: Palette.bgElevated,
+    borderColor: Palette.border,
     borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: Spacing.two,
-    fontSize: 12
-  },
-  formActionsRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
+    borderRadius: Radius.md,
+    padding: 12,
     gap: 8,
-    marginTop: Spacing.one
   },
-  formCancelBtn: {
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.three,
-    borderRadius: 8
+  addIngredientTitle: {
+    color: Palette.text,
+    fontSize: 13,
+    fontWeight: '800',
   },
-  formCancelText: {
-    fontSize: 11,
-    fontWeight: '600'
+  addInput: {
+    backgroundColor: Palette.card,
+    borderColor: Palette.border,
+    borderWidth: 1,
+    borderRadius: Radius.sm,
+    color: Palette.text,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 12,
   },
-  formAddBtn: {
-    backgroundColor: '#bf5af2',
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.four,
-    borderRadius: 8
+  miniCancelBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
-  formAddText: {
-    color: '#ffffff',
-    fontSize: 11,
-    fontWeight: '700'
-  }
+  miniCancelText: {
+    color: Palette.textSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  miniAddBtn: {
+    backgroundColor: Palette.cyan,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: Radius.sm,
+  },
+  miniAddText: {
+    color: '#04121A',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  mealSlotRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  mealSlotBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: Palette.card,
+    borderColor: Palette.border,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingVertical: 10,
+  },
+  mealSlotText: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
 });

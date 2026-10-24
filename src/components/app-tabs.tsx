@@ -1,17 +1,18 @@
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
-import { useColorScheme } from 'react-native';
 
-import { Colors } from '@/constants/theme';
+import { Palette } from '@/constants/theme';
 
 export default function AppTabs() {
-  const scheme = useColorScheme() ?? 'light';
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
-
   return (
     <NativeTabs
-      backgroundColor={colors.background}
-      indicatorColor={colors.backgroundElement}
-      labelStyle={{ selected: { color: colors.text } }}>
+      backgroundColor={Palette.bgElevated}
+      indicatorColor="rgba(16, 185, 129, 0.12)"
+      tintColor={Palette.emerald}
+      iconColor={{ default: Palette.textMuted, selected: Palette.emerald }}
+      labelStyle={{
+        default: { color: Palette.textMuted, fontSize: 11, fontWeight: '600' },
+        selected: { color: Palette.emerald, fontSize: 11, fontWeight: '700' },
+      }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Hub</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon

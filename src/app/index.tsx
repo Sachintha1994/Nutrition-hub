@@ -6,117 +6,105 @@ import {
   ScrollView,
   Pressable,
   TextInput,
-  Dimensions,
-  Platform,
-  ActivityIndicator
+  ActivityIndicator,
+  KeyboardTypeOptions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import Svg, { Circle, Path, Defs, LinearGradient, Stop } from 'react-native-svg';
+import Svg, { Circle, Path, Defs, LinearGradient, Stop, Line } from 'react-native-svg';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeIn } from 'react-native-reanimated';
 
 import { useAppState } from '@/hooks/useAppState';
-import { Colors, Spacing, BottomTabInset, MaxContentWidth } from '@/constants/theme';
-import { useColorScheme } from 'react-native';
+import { useResponsive } from '@/hooks/use-responsive';
+import { FOOD_PRESETS } from '@/constants/foods';
+import {
+  Palette,
+  Gradients,
+  MacroColors,
+  MealTypeStyle,
+  Radius,
+  BottomTabInset,
+} from '@/constants/theme';
+import {
+  ScreenBackground,
+  ScreenHeader,
+  SegmentedControl,
+  GlassCard,
+  GradientView,
+  GradientButton,
+  ProgressRing,
+  SectionHeader,
+  IconBadge,
+} from '@/components/ui/kit';
 
-const FOOD_PRESETS = [
-  {
-    id: 'avocado_toast',
-    name: 'Avocado Toast & Eggs',
-    category: 'Healthy Breakfast',
-    calories: 420,
-    protein: 18,
-    carbs: 36,
-    fats: 22,
-    macroType: 'Balanced',
-    image: 'https://images.unsplash.com/photo-1525351484163-7529414344d8?w=400&q=80'
-  },
-  {
-    id: 'salmon_salad',
-    name: 'Grilled Salmon Quinoa Bowl',
-    category: 'High Protein Lunch',
-    calories: 580,
-    protein: 42,
-    carbs: 28,
-    fats: 32,
-    macroType: 'High Protein',
-    image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&q=80'
-  },
-  {
-    id: 'cheeseburger',
-    name: 'Classic Double Cheeseburger',
-    category: 'Cheat Meal / Dinner',
-    calories: 820,
-    protein: 48,
-    carbs: 45,
-    fats: 48,
-    macroType: 'High Fat',
-    image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400&q=80'
-  },
-  {
-    id: 'quinoa_bowl',
-    name: 'Mediterranean Salad Bowl',
-    category: 'Vegan Lunch',
-    calories: 390,
-    protein: 12,
-    carbs: 52,
-    fats: 16,
-    macroType: 'High Carb',
-    image: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&q=80'
-  },
-  {
-    id: 'pizza',
-    name: 'Gourmet Pepperoni Pizza Slice',
-    category: 'Casual Dinner',
-    calories: 340,
-    protein: 14,
-    carbs: 38,
-    fats: 15,
-    macroType: 'Balanced',
-    image: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=400&q=80'
-  },
-  {
-    id: 'caesar_salad',
-    name: 'Grilled Chicken Caesar Salad',
-    category: 'Keto Friendly Lunch',
-    calories: 450,
-    protein: 34,
-    carbs: 10,
-    fats: 30,
-    macroType: 'High Protein',
-    image: 'https://images.unsplash.com/photo-1550304943-4f24f54ddde9?w=400&q=80'
-  }
+type Segment = 'summary' | 'trends' | 'profile';
+type DietType = 'balanced' | 'highprotein' | 'keto' | 'vegan';
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
+
+const SEGMENTS = [
+  { key: 'summary', label: 'Summary', icon: 'grid' },
+  { key: 'trends', label: 'Trends', icon: 'analytics' },
+  { key: 'profile', label: 'Goals', icon: 'person' },
+] as const;
+
+const DIETS: { label: string; value: DietType; icon: IconName }[] = [
+  { label: 'Balanced', value: 'balanced', icon: 'scale-outline' },
+  { label: 'High Protein', value: 'highprotein', icon: 'barbell-outline' },
+  { label: 'Keto', value: 'keto', icon: 'flame-outline' },
+  { label: 'Vegan', value: 'vegan', icon: 'leaf-outline' },
 ];
+
+const DIET_RATIOS: Record<DietType, { p: number; c: number; f: number }> = {
+  balanced: { p: 0.25, c: 0.5, f: 0.25 },
+  highprotein: { p: 0.35, c: 0.35, f: 0.3 },
+  keto: { p: 0.25, c: 0.05, f: 0.7 },
+  vegan: { p: 0.15, c: 0.65, f: 0.2 },
+};
+
+const macrosFor = (calories: number, diet: DietType) => {
+  const r = DIET_RATIOS[diet];
+  return {
+    protein: Math.round((calories * r.p) / 4),
+    carbs: Math.round((calories * r.c) / 4),
+    fats: Math.round((calories * r.f) / 9),
+  };
+};
+
+const greeting = () => {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+};
 
 export default function HomeScreen() {
   const {
     state,
     loading,
-    logMeal,
     deleteMeal,
     addWater,
     setWaterLevel,
     logCardio,
     updateProfile,
-    resetDailyLogs
+    resetDailyLogs,
   } = useAppState();
-
-  const [activeSegment, setActiveSegment] = useState<'summary' | 'trends' | 'profile'>('summary');
-  const [isEditingInlineGoals, setIsEditingInlineGoals] = useState(false);
-  const colorScheme = useColorScheme();
-  const activeScheme = colorScheme === 'dark' ? 'dark' : 'light';
-  const colors = Colors[activeScheme];
   const router = useRouter();
+  const r = useResponsive();
+  const { fs, sz, isSmall, isTablet, isWide, gutter, maxWidth, colWidth } = r;
 
-  // Profile fields bindings
+  const [activeSegment, setActiveSegment] = useState<Segment>('summary');
+  const [isEditingInlineGoals, setIsEditingInlineGoals] = useState(false);
+  const [chartWidth, setChartWidth] = useState(0);
+
+  // Profile field bindings
   const [profileName, setProfileName] = useState('');
   const [profileGoalCalories, setProfileGoalCalories] = useState('');
   const [profileWeight, setProfileWeight] = useState('');
   const [profileTargetWeight, setProfileTargetWeight] = useState('');
-  const [profileDietType, setProfileDietType] = useState<'balanced' | 'highprotein' | 'keto' | 'vegan'>('balanced');
+  const [profileDietType, setProfileDietType] = useState<DietType>('balanced');
   const [profileProtein, setProfileProtein] = useState('');
   const [profileCarbs, setProfileCarbs] = useState('');
   const [profileFats, setProfileFats] = useState('');
@@ -141,19 +129,20 @@ export default function HomeScreen() {
 
   if (loading) {
     return (
-      <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color="#0a84ff" />
-        <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Loading health hub...</Text>
+      <View style={styles.loadingContainer}>
+        <ScreenBackground />
+        <ActivityIndicator size="large" color={Palette.emerald} />
+        <Text style={styles.loadingText}>Loading your health hub...</Text>
       </View>
     );
   }
 
-  // Eaten totals calculations
+  /* ----------------------------- Calculations ----------------------------- */
+
   let eatenCals = 0;
   let eatenProt = 0;
   let eatenCarbs = 0;
   let eatenFats = 0;
-
   state.logs.forEach((item) => {
     eatenCals += item.calories;
     eatenProt += item.protein;
@@ -164,1467 +153,972 @@ export default function HomeScreen() {
   const goalCalories = state.userProfile.goalCalories || 2000;
   const activeBurn = state.activeBurn || 0;
   const remainingCals = goalCalories - eatenCals + activeBurn;
+  const progressRatio = eatenCals / Math.max(1, goalCalories + activeBurn);
 
-  // Circle progress calculation (r=52, circumference = 2 * PI * r = 326.7)
-  const radius = 52;
-  const circumference = 2 * Math.PI * radius;
-  const progressRatio = Math.min(1, eatenCals / Math.max(1, goalCalories + activeBurn));
-  const strokeDashoffset = circumference - progressRatio * circumference;
-
-  // Macro progress ratios
   const goalProt = state.userProfile.goalProtein || 130;
   const goalCarbs = state.userProfile.goalCarbs || 220;
   const goalFats = state.userProfile.goalFats || 65;
 
-  const protPct = Math.min(1, eatenProt / goalProt);
-  const carbsPct = Math.min(1, eatenCarbs / goalCarbs);
-  const fatsPct = Math.min(1, eatenFats / goalFats);
-
-  // Water calculations
   const waterMl = state.waterLogged || 0;
   const activeGlasses = Math.min(8, Math.floor(waterMl / 250));
 
-  // Profile update submit
-  const handleUpdateProfile = () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    const parsedCals = parseInt(profileGoalCalories) || 2000;
+  const firstName = (state.userProfile.name || 'there').split(' ')[0];
 
-    const parsedWeight = parseFloat(profileWeight) || 74;
-    const parsedTarget = parseFloat(profileTargetWeight) || 72;
-    const parsedProt = parseInt(profileProtein) || 130;
-    const parsedCarbs = parseInt(profileCarbs) || 220;
-    const parsedFats = parseInt(profileFats) || 65;
+  /* ------------------------------ Save logic ------------------------------ */
 
-    updateProfile({
-      name: profileName,
-      goalCalories: parsedCals,
-      weight: parsedWeight,
-      targetWeight: parsedTarget,
-      dietType: profileDietType,
-      goalProtein: parsedProt,
-      goalCarbs: parsedCarbs,
-      goalFats: parsedFats
-    });
-
-    // Flash success all fields
-    setShowSaveSuccess('all');
-    setTimeout(() => setShowSaveSuccess(null), 1500);
+  const buildPayload = (field: string, value: any) => {
+    const payload: any = {};
+    if (field === 'name') payload.name = value;
+    else if (field === 'goalCalories') payload.goalCalories = parseInt(value) || 2000;
+    else if (field === 'weight') payload.weight = parseFloat(value) || 74;
+    else if (field === 'targetWeight') payload.targetWeight = parseFloat(value) || 72;
+    else if (field === 'protein') payload.goalProtein = parseInt(value) || 130;
+    else if (field === 'carbs') payload.goalCarbs = parseInt(value) || 220;
+    else if (field === 'fats') payload.goalFats = parseInt(value) || 65;
+    return payload;
   };
 
-  // Perform debounced live auto-saving to prevent lag and dropped characters on the native UI thread
+  const flashSaved = (field: string) => {
+    setShowSaveSuccess(field);
+    setTimeout(() => {
+      setShowSaveSuccess((current) => (current === field ? null : current));
+    }, 1500);
+  };
+
+  const handleUpdateProfile = () => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    updateProfile({
+      name: profileName,
+      goalCalories: parseInt(profileGoalCalories) || 2000,
+      weight: parseFloat(profileWeight) || 74,
+      targetWeight: parseFloat(profileTargetWeight) || 72,
+      dietType: profileDietType,
+      goalProtein: parseInt(profileProtein) || 130,
+      goalCarbs: parseInt(profileCarbs) || 220,
+      goalFats: parseInt(profileFats) || 65,
+    });
+    flashSaved('all');
+  };
+
+  // Debounced live auto-save to avoid lag/dropped characters on the native UI thread
   const performLiveUpdate = (field: string, value: any) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setActiveEditingField(field);
-
     setShowSaveSuccess(null);
-
-    if (liveSaveTimeout.current) {
-      clearTimeout(liveSaveTimeout.current);
-    }
-
+    if (liveSaveTimeout.current) clearTimeout(liveSaveTimeout.current);
     liveSaveTimeout.current = setTimeout(() => {
-      const updatePayload: any = {};
-      if (field === 'name') updatePayload.name = value;
-      else if (field === 'goalCalories') updatePayload.goalCalories = parseInt(value) || 2000;
-      else if (field === 'weight') updatePayload.weight = parseFloat(value) || 74;
-      else if (field === 'targetWeight') updatePayload.targetWeight = parseFloat(value) || 72;
-      else if (field === 'protein') updatePayload.goalProtein = parseInt(value) || 130;
-      else if (field === 'carbs') updatePayload.goalCarbs = parseInt(value) || 220;
-      else if (field === 'fats') updatePayload.goalFats = parseInt(value) || 65;
-
-      updateProfile(updatePayload);
-
-      // Flash local saved success badge next to label
-      setShowSaveSuccess(field);
-      setTimeout(() => {
-        setShowSaveSuccess((current) => current === field ? null : current);
-      }, 1500);
+      updateProfile(buildPayload(field, value));
+      flashSaved(field);
     }, 500);
   };
 
-  // Immediate save on blur to guarantee last character typed is persisted instantly
+  // Immediate save on blur so the last typed character is persisted
   const flushPendingSave = (field: string, value: any) => {
-    if (liveSaveTimeout.current) {
-      clearTimeout(liveSaveTimeout.current);
-    }
+    if (liveSaveTimeout.current) clearTimeout(liveSaveTimeout.current);
     setActiveEditingField(null);
-
-    const updatePayload: any = {};
-    if (field === 'name') updatePayload.name = value;
-    else if (field === 'goalCalories') updatePayload.goalCalories = parseInt(value) || 2000;
-    else if (field === 'weight') updatePayload.weight = parseFloat(value) || 74;
-    else if (field === 'targetWeight') updatePayload.targetWeight = parseFloat(value) || 72;
-    else if (field === 'protein') updatePayload.goalProtein = parseInt(value) || 130;
-    else if (field === 'carbs') updatePayload.goalCarbs = parseInt(value) || 220;
-    else if (field === 'fats') updatePayload.goalFats = parseInt(value) || 65;
-
-    updateProfile(updatePayload);
-
-    setShowSaveSuccess(field);
-    setTimeout(() => {
-      setShowSaveSuccess((current) => current === field ? null : current);
-    }, 1500);
+    updateProfile(buildPayload(field, value));
+    flashSaved(field);
   };
 
-  // Diet category auto calculator helper
-  const handleDietChange = (diet: 'balanced' | 'highprotein' | 'keto' | 'vegan') => {
+  const handleDietChange = (diet: DietType) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setProfileDietType(diet);
-
-    const targetCals = parseInt(profileGoalCalories) || 2000;
-    let pRatio = 0.25;
-    let cRatio = 0.50;
-    let fRatio = 0.25;
-
-    if (diet === 'highprotein') {
-      pRatio = 0.35;
-      cRatio = 0.35;
-      fRatio = 0.30;
-    } else if (diet === 'keto') {
-      pRatio = 0.25;
-      cRatio = 0.05;
-      fRatio = 0.70;
-    } else if (diet === 'vegan') {
-      pRatio = 0.15;
-      cRatio = 0.65;
-      fRatio = 0.20;
-    }
-
-    const calculatedProt = Math.round((targetCals * pRatio) / 4);
-    const calculatedCarbs = Math.round((targetCals * cRatio) / 4);
-    const calculatedFats = Math.round((targetCals * fRatio) / 9);
-
-    setProfileProtein(String(calculatedProt));
-    setProfileCarbs(String(calculatedCarbs));
-    setProfileFats(String(calculatedFats));
-
-    // Update global state instantly
-    updateProfile({
-      dietType: diet,
-      goalProtein: calculatedProt,
-      goalCarbs: calculatedCarbs,
-      goalFats: calculatedFats
-    });
-
-    setShowSaveSuccess('dietType');
-    setTimeout(() => {
-      setShowSaveSuccess((current) => current === 'dietType' ? null : current);
-    }, 1500);
+    const m = macrosFor(parseInt(profileGoalCalories) || 2000, diet);
+    setProfileProtein(String(m.protein));
+    setProfileCarbs(String(m.carbs));
+    setProfileFats(String(m.fats));
+    updateProfile({ dietType: diet, goalProtein: m.protein, goalCarbs: m.carbs, goalFats: m.fats });
+    flashSaved('dietType');
   };
 
-  // Trends Bezier curve generator
-  const drawTrendsChart = () => {
-    const weeklyCals = [...state.weeklyHistory];
-    // Scale according to highest intake
-    const maxVal = Math.max(2500, ...weeklyCals);
-    const width = 340;
-    const height = 120;
-    const paddingY = 15;
-    const stepX = width / 6;
+  /* --------------------------------- Chart -------------------------------- */
 
-    const points = weeklyCals.map((val, idx) => {
-      const x = idx * stepX;
-      const ratio = val / maxVal;
-      const y = height - paddingY - ratio * (height - 2 * paddingY);
-      return { x, y, val };
-    });
+  const chartHeight = sz(isTablet ? 190 : 150);
+  const weekly = [...state.weeklyHistory];
+  const weekLabels = weekly.map((_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (weekly.length - 1 - i));
+    return i === weekly.length - 1 ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short' });
+  });
 
-    if (points.length === 0) return { dLine: '', dArea: '', points: [] };
+  const buildChart = (w: number) => {
+    const maxVal = Math.max(goalCalories * 1.25, ...weekly, 1);
+    const padX = 10;
+    const padY = 16;
+    const stepX = (w - padX * 2) / Math.max(1, weekly.length - 1);
+    const yFor = (v: number) => chartHeight - padY - (v / maxVal) * (chartHeight - padY * 2);
+    const points = weekly.map((val, idx) => ({ x: padX + idx * stepX, y: yFor(val), val }));
+    if (points.length === 0) return { dLine: '', dArea: '', points, goalY: 0 };
 
     let dLine = `M ${points[0].x} ${points[0].y}`;
-    let dArea = `M ${points[0].x} ${height} L ${points[0].x} ${points[0].y}`;
-
     for (let i = 1; i < points.length; i++) {
-      const cpX1 = points[i - 1].x + stepX / 2;
-      const cpY1 = points[i - 1].y;
-      const cpX2 = points[i].x - stepX / 2;
-      const cpY2 = points[i].y;
-
-      dLine += ` C ${cpX1} ${cpY1}, ${cpX2} ${cpY2}, ${points[i].x} ${points[i].y}`;
-      dArea += ` C ${cpX1} ${cpY1}, ${cpX2} ${cpY2}, ${points[i].x} ${points[i].y}`;
+      const cp = stepX / 2;
+      dLine += ` C ${points[i - 1].x + cp} ${points[i - 1].y}, ${points[i].x - cp} ${points[i].y}, ${points[i].x} ${points[i].y}`;
     }
-
-    dArea += ` L ${points[points.length - 1].x} ${height} Z`;
-
-    const averageVal = Math.round(weeklyCals.reduce((a, b) => a + b, 0) / weeklyCals.length);
-
-    return { dLine, dArea, points, averageVal };
+    const dArea = `${dLine} L ${points[points.length - 1].x} ${chartHeight} L ${points[0].x} ${chartHeight} Z`;
+    return { dLine, dArea, points, goalY: yFor(goalCalories) };
   };
 
-  const chartData = drawTrendsChart();
+  const chart = chartWidth > 0 ? buildChart(chartWidth) : null;
+  const avgCals = Math.round(weekly.reduce((a, b) => a + b, 0) / Math.max(1, weekly.length));
+  const bestDay = Math.max(...weekly, 0);
 
-  return (
-    <SafeAreaView style={[styles.rootContainer, { backgroundColor: colors.background }]}>
-      {/* Top Header */}
-      <Animated.View entering={FadeInDown.duration(600)} style={styles.topHeader}>
-        <View>
-          <Text style={[styles.headerDate, { color: colors.textSecondary }]}>
-            {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
-          </Text>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>NutriScan Hub</Text>
-        </View>
-        <Ionicons name="fitness-outline" size={28} color="#0a84ff" />
-      </Animated.View>
+  /* ------------------------------- Sub-views ------------------------------ */
 
-      {/* Segmented Top Navigator */}
-      <View style={[styles.segmentedControl, { backgroundColor: colors.backgroundElement }]}>
-        <Pressable
-          style={[styles.segmentBtn, activeSegment === 'summary' && styles.segmentBtnActive]}
-          onPress={() => setActiveSegment('summary')}
-        >
-          <Ionicons
-            name="grid"
-            size={16}
-            color={activeSegment === 'summary' ? '#ffffff' : colors.textSecondary}
-          />
-          <Text style={[styles.segmentBtnText, { color: activeSegment === 'summary' ? '#ffffff' : colors.textSecondary }]}>
-            Summary
-          </Text>
-        </Pressable>
+  const ringSize = isSmall ? 132 : isTablet ? 210 : 156;
 
-        <Pressable
-          style={[styles.segmentBtn, activeSegment === 'trends' && styles.segmentBtnActive]}
-          onPress={() => setActiveSegment('trends')}
-        >
-          <Ionicons
-            name="analytics"
-            size={16}
-            color={activeSegment === 'trends' ? '#ffffff' : colors.textSecondary}
-          />
-          <Text style={[styles.segmentBtnText, { color: activeSegment === 'trends' ? '#ffffff' : colors.textSecondary }]}>
-            Trends
-          </Text>
-        </Pressable>
+  const heroCard = (
+    <Animated.View entering={FadeInDown.duration(500)}>
+      <GlassCard tint={Gradients.cardGlow} tintOpacity={0.06}>
+        <View style={styles.heroRow}>
+          <ProgressRing size={ringSize} stroke={isTablet ? 15 : 12} progress={progressRatio} colors={Gradients.heroRing}>
+            <Text style={[styles.ringValue, { fontSize: fs(isTablet ? 40 : 30) }]}>
+              {Math.abs(remainingCals)}
+            </Text>
+            <Text style={[styles.ringLabel, { fontSize: fs(11), color: remainingCals < 0 ? Palette.red : Palette.textSecondary }]}>
+              {remainingCals < 0 ? 'kcal over' : 'kcal left'}
+            </Text>
+          </ProgressRing>
 
-        <Pressable
-          style={[styles.segmentBtn, activeSegment === 'profile' && styles.segmentBtnActive]}
-          onPress={() => setActiveSegment('profile')}
-        >
-          <Ionicons
-            name="person"
-            size={16}
-            color={activeSegment === 'profile' ? '#ffffff' : colors.textSecondary}
-          />
-          <Text style={[styles.segmentBtnText, { color: activeSegment === 'profile' ? '#ffffff' : colors.textSecondary }]}>
-            Goals
-          </Text>
-        </Pressable>
-      </View>
-
-      {/* Main Content Areas */}
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: BottomTabInset + Spacing.four }
-        ]}
-      >
-        {/* --- 1. SUMMARY VIEW --- */}
-        {activeSegment === 'summary' && (
-          <View style={styles.paneContainer}>
-            {/* Calorie Ring Progress Card */}
-            <View style={[styles.card, styles.calCard, { backgroundColor: colors.backgroundElement }]}>
-              <Animated.View entering={ZoomIn.duration(800)} style={styles.calRingContainer}>
-                {/* SVG Calorie Circle Progress */}
-                <View style={styles.ringVisual}>
-                  <Svg width={128} height={128} viewBox="0 0 120 120">
-                    <Defs>
-                      <LinearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <Stop offset="0%" stopColor="#0a84ff" />
-                        <Stop offset="100%" stopColor="#bf5af2" />
-                      </LinearGradient>
-                    </Defs>
-                    {/* Ring BG */}
-                    <Circle
-                      cx="60"
-                      cy="60"
-                      r={radius}
-                      stroke={colors.backgroundSelected}
-                      strokeWidth="10"
-                      fill="transparent"
-                    />
-                    {/* Ring fill */}
-                    <Circle
-                      cx="60"
-                      cy="60"
-                      r={radius}
-                      stroke="url(#ringGrad)"
-                      strokeWidth="10"
-                      fill="transparent"
-                      strokeDasharray={circumference}
-                      strokeDashoffset={strokeDashoffset}
-                      strokeLinecap="round"
-                    />
-                  </Svg>
-                  <View style={styles.ringCenterText}>
-                    <Text style={[styles.ringCalories, { color: colors.text }]}>
-                      {remainingCals < 0 ? Math.abs(remainingCals) : remainingCals}
-                    </Text>
-                    <Text style={[styles.ringLabel, { color: colors.textSecondary }]}>
-                      {remainingCals < 0 ? 'Over' : 'Left'}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Calorie Numeric Breakdown */}
-                <View style={styles.calBreakdown}>
-                  <View style={styles.calRow}>
-                    <View style={[styles.calDot, { backgroundColor: '#0a84ff' }]} />
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <View>
-                        <Text style={[styles.calLabel, { color: colors.textSecondary }]}>Goal</Text>
-                        <Text style={[styles.calValue, { color: colors.text }]}>{goalCalories} kcal</Text>
-                      </View>
-                      <Pressable
-                        style={{ padding: 4, borderRadius: 8, backgroundColor: colors.backgroundSelected }}
-                        onPress={() => setIsEditingInlineGoals(!isEditingInlineGoals)}
-                      >
-                        <Ionicons name="create-outline" size={14} color="#0a84ff" />
-                      </Pressable>
-                    </View>
-                  </View>
-
-                  <View style={styles.calRow}>
-                    <View style={[styles.calDot, { backgroundColor: '#bf5af2' }]} />
-                    <View>
-                      <Text style={[styles.calLabel, { color: colors.textSecondary }]}>Food</Text>
-                      <Text style={[styles.calValue, { color: colors.text }]}>{eatenCals} kcal</Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.calRow}>
-                    <View style={[styles.calDot, { backgroundColor: '#ff453a' }]} />
-                    <View>
-                      <Text style={[styles.calLabel, { color: colors.textSecondary }]}>Active</Text>
-                      <Text style={[styles.calValue, { color: colors.text }]}>{activeBurn} kcal</Text>
-                    </View>
-                  </View>
-                </View>
-              </Animated.View>
-            </View>
-            {/* Inline Goal Editing Form */}
-            {isEditingInlineGoals && (
-              <View style={[styles.card, { backgroundColor: colors.backgroundElement, marginTop: 12, padding: 16 }]}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                  <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>Edit Daily Budgets</Text>
-                  <Pressable onPress={() => setIsEditingInlineGoals(false)}>
-                    <Ionicons name="close" size={20} color={colors.textSecondary} />
-                  </Pressable>
-                </View>
-                
-                <View style={{ gap: 10 }}>
-                  <View style={styles.formRow}>
-                    <Text style={[styles.formLabel, { color: colors.text }]}>Calorie Budget (kcal)</Text>
-                    <TextInput
-                      style={[styles.formInput, { color: colors.text, borderColor: colors.backgroundSelected }]}
-                      value={profileGoalCalories}
-                      onChangeText={(val) => {
-                        setProfileGoalCalories(val);
-                        // Live update goal protein/carbs/fats based on diet standard
-                        const targetCals = parseInt(val) || 2000;
-                        let pRatio = 0.25, cRatio = 0.50, fRatio = 0.25;
-                        if (profileDietType === 'highprotein') { pRatio = 0.35; cRatio = 0.35; fRatio = 0.30; }
-                        else if (profileDietType === 'keto') { pRatio = 0.25; cRatio = 0.05; fRatio = 0.70; }
-                        else if (profileDietType === 'vegan') { pRatio = 0.15; cRatio = 0.65; fRatio = 0.20; }
-                        setProfileProtein(String(Math.round((targetCals * pRatio) / 4)));
-                        setProfileCarbs(String(Math.round((targetCals * cRatio) / 4)));
-                        setProfileFats(String(Math.round((targetCals * fRatio) / 9)));
-                      }}
-                      keyboardType="numeric"
-                    />
-                  </View>
-
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <View style={[styles.formRow, { flex: 1 }]}>
-                      <Text style={[styles.formLabel, { color: colors.text }]}>Protein (g)</Text>
-                      <TextInput
-                        style={[styles.formInput, { color: colors.text, borderColor: colors.backgroundSelected }]}
-                        value={profileProtein}
-                        onChangeText={setProfileProtein}
-                        keyboardType="numeric"
-                      />
-                    </View>
-                    <View style={[styles.formRow, { flex: 1 }]}>
-                      <Text style={[styles.formLabel, { color: colors.text }]}>Carbs (g)</Text>
-                      <TextInput
-                        style={[styles.formInput, { color: colors.text, borderColor: colors.backgroundSelected }]}
-                        value={profileCarbs}
-                        onChangeText={setProfileCarbs}
-                        keyboardType="numeric"
-                      />
-                    </View>
-                    <View style={[styles.formRow, { flex: 1 }]}>
-                      <Text style={[styles.formLabel, { color: colors.text }]}>Fats (g)</Text>
-                      <TextInput
-                        style={[styles.formInput, { color: colors.text, borderColor: colors.backgroundSelected }]}
-                        value={profileFats}
-                        onChangeText={setProfileFats}
-                        keyboardType="numeric"
-                      />
-                    </View>
-                  </View>
-
-                  <Pressable 
-                    style={[styles.saveBtn, { marginTop: 8, paddingVertical: 10 }]} 
-                    onPress={() => {
-                      handleUpdateProfile();
-                      setIsEditingInlineGoals(false);
-                    }}
-                  >
-                    <Ionicons name="checkmark" size={18} color="#ffffff" />
-                    <Text style={styles.saveBtnText}>Save Budgets</Text>
-                  </Pressable>
-                </View>
-              </View>
-            )}
-
-            {/* Macros Section */}
-            <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>Macronutrients</Text>
-              <Text style={[styles.sectionSubtitle, { color: colors.textSecondary }]}>Daily Goal Breakdown</Text>
-            </View>
-
-            <View style={styles.macrosRow}>
-              {/* Protein Card */}
-              <View style={[styles.macroCard, { backgroundColor: colors.backgroundElement }]}>
-                <View style={styles.macroCardHeader}>
-                  <Text style={[styles.macroName, { color: colors.text }]}>Protein</Text>
-                  <Text style={[styles.macroValText, { color: colors.text }]}>{eatenProt}g</Text>
-                </View>
-                <View style={[styles.progressBarBg, { backgroundColor: colors.backgroundSelected }]}>
-                  <View style={[styles.progressBarFill, { width: `${protPct * 100}%`, backgroundColor: '#0a84ff' }]} />
-                </View>
-                <Text style={[styles.macroTargetText, { color: colors.textSecondary }]}>
-                  Goal: {goalProt}g • {Math.max(0, goalProt - eatenProt)}g left
-                </Text>
-              </View>
-
-              {/* Carbs Card */}
-              <View style={[styles.macroCard, { backgroundColor: colors.backgroundElement }]}>
-                <View style={styles.macroCardHeader}>
-                  <Text style={[styles.macroName, { color: colors.text }]}>Carbs</Text>
-                  <Text style={[styles.macroValText, { color: colors.text }]}>{eatenCarbs}g</Text>
-                </View>
-                <View style={[styles.progressBarBg, { backgroundColor: colors.backgroundSelected }]}>
-                  <View style={[styles.progressBarFill, { width: `${carbsPct * 100}%`, backgroundColor: '#ff9f0a' }]} />
-                </View>
-                <Text style={[styles.macroTargetText, { color: colors.textSecondary }]}>
-                  Goal: {goalCarbs}g • {Math.max(0, goalCarbs - eatenCarbs)}g left
-                </Text>
-              </View>
-
-              {/* Fats Card */}
-              <View style={[styles.macroCard, { backgroundColor: colors.backgroundElement }]}>
-                <View style={styles.macroCardHeader}>
-                  <Text style={[styles.macroName, { color: colors.text }]}>Fats</Text>
-                  <Text style={[styles.macroValText, { color: colors.text }]}>{eatenFats}g</Text>
-                </View>
-                <View style={[styles.progressBarBg, { backgroundColor: colors.backgroundSelected }]}>
-                  <View style={[styles.progressBarFill, { width: `${fatsPct * 100}%`, backgroundColor: '#30d158' }]} />
-                </View>
-                <Text style={[styles.macroTargetText, { color: colors.textSecondary }]}>
-                  Goal: {goalFats}g • {Math.max(0, goalFats - eatenFats)}g left
-                </Text>
-              </View>
-            </View>
-
-            {/* Quick Logging Activities Widgets */}
-            <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>Quick Widgets</Text>
-            </View>
-
-            <View style={styles.widgetsContainer}>
-              {/* Water Intake Tracker */}
-              <View style={[styles.widgetCard, { backgroundColor: colors.backgroundElement }]}>
-                <View style={styles.widgetHeader}>
-                  <Ionicons name="water" size={18} color="#40a9ff" />
-                  <Text style={[styles.widgetTitleText, { color: colors.text }]}>Water Intake</Text>
-                </View>
-                <Text style={[styles.widgetSecondary, { color: colors.textSecondary }]}>Target: 2000 ml</Text>
-                <Text style={[styles.widgetValBig, { color: colors.text }]}>{waterMl} ml</Text>
-
-                {/* Glasses of water indicators */}
-                <View style={styles.waterCapsulesRow}>
-                  {Array.from({ length: 8 }).map((_, idx) => (
-                    <Pressable
-                      key={idx}
-                      style={[
-                        styles.waterGlassCap,
-                        { borderColor: '#40a9ff' },
-                        idx < activeGlasses && { backgroundColor: '#40a9ff' }
-                      ]}
-                      onPress={() => setWaterLevel(idx + 1)}
-                    />
-                  ))}
-                </View>
-
-                <Pressable style={styles.widgetBtn} onPress={() => addWater(250)}>
-                  <Ionicons name="add" size={16} color="#ffffff" />
-                  <Text style={styles.widgetBtnText}>Add Cup (+250ml)</Text>
-                </Pressable>
-              </View>
-
-              {/* Cardio Active Burn widget */}
-              <View style={[styles.widgetCard, { backgroundColor: colors.backgroundElement }]}>
-                <View style={styles.widgetHeader}>
-                  <Ionicons name="flame" size={18} color="#ff453a" />
-                  <Text style={[styles.widgetTitleText, { color: colors.text }]}>Cardio Burn</Text>
-                </View>
-                <Text style={[styles.widgetSecondary, { color: colors.textSecondary }]}>Exercise Logger</Text>
-                <Text style={[styles.widgetValBig, { color: colors.text }]}>{activeBurn} kcal</Text>
-
-                <View style={styles.cardioIndicatorContainer}>
-                  <Ionicons name="bicycle" size={32} color={activeBurn > 0 ? '#ff453a' : colors.textSecondary} />
-                  <Text style={[styles.cardioIndicatorSub, { color: colors.textSecondary }]}>
-                    Logged workouts today
-                  </Text>
-                </View>
-
-                <Pressable style={[styles.widgetBtn, { backgroundColor: '#ff453a' }]} onPress={logCardio}>
-                  <Ionicons name="add" size={16} color="#ffffff" />
-                  <Text style={styles.widgetBtnText}>Log Workout (+150)</Text>
-                </Pressable>
-              </View>
-            </View>
-
-            {/* Quick Log presets */}
-            <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>Quick Food Presets</Text>
-              <Text style={[styles.sectionSubtitle, { color: colors.textSecondary }]}>Tap to simulate instant scan</Text>
-            </View>
-
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.presetsRow}>
-              {FOOD_PRESETS.map((food) => (
+          <View style={styles.heroStats}>
+            <StatRow
+              icon="flag"
+              color={Palette.emerald}
+              label="Goal"
+              value={`${goalCalories} kcal`}
+              action={
                 <Pressable
-                  key={food.id}
-                  style={[styles.presetCard, { backgroundColor: colors.backgroundElement }]}
-                  onPress={() => {
-                    // Navigate to scan page passing the preset ID
-                    router.push({
-                      pathname: '/explore',
-                      params: { presetId: food.id }
-                    });
-                  }}
-                >
-                  <Image source={{ uri: food.image }} style={styles.presetCardImg} />
-                  <View style={styles.presetCardInfo}>
-                    <Text style={[styles.presetCardTitle, { color: colors.text }]} numberOfLines={1}>
-                      {food.name}
-                    </Text>
-                    <Text style={[styles.presetCardCal, { color: colors.textSecondary }]}>
-                      {food.calories} kcal • {food.macroType}
-                    </Text>
-                  </View>
+                  nativeID="edit-goals-inline"
+                  hitSlop={8}
+                  style={styles.editPill}
+                  onPress={() => setIsEditingInlineGoals(!isEditingInlineGoals)}>
+                  <Ionicons name={isEditingInlineGoals ? 'close' : 'create-outline'} size={14} color={Palette.emerald} />
                 </Pressable>
-              ))}
-            </ScrollView>
+              }
+            />
+            <StatRow icon="restaurant" color={Palette.cyan} label="Eaten" value={`${eatenCals} kcal`} />
+            <StatRow icon="flame" color={Palette.orange} label="Burned" value={`${activeBurn} kcal`} />
           </View>
-        )}
+        </View>
+      </GlassCard>
+    </Animated.View>
+  );
 
-        {/* --- 2. TRENDS VIEW --- */}
-        {activeSegment === 'trends' && (
-          <View style={styles.paneContainer}>
-            {/* SVG Trends Line Chart */}
-            <View style={[styles.card, styles.chartCard, { backgroundColor: colors.backgroundElement }]}>
-              <Text style={[styles.chartTitleText, { color: colors.text }]}>Calorie Intake Trend</Text>
-              <View style={styles.chartHeaderRow}>
-                <View>
-                  <Text style={[styles.chartAverageVal, { color: colors.text }]}>{chartData.averageVal} kcal</Text>
-                  <Text style={[styles.chartAverageSub, { color: colors.textSecondary }]}>Daily Average</Text>
-                </View>
-                <Ionicons name="trending-up-outline" size={24} color="#0a84ff" />
-              </View>
+  const inlineGoalEditor = isEditingInlineGoals && (
+    <Animated.View entering={FadeIn.duration(250)}>
+      <GlassCard>
+        <View style={styles.rowBetween}>
+          <Text style={[styles.cardTitle, { fontSize: fs(16) }]}>Edit Daily Budgets</Text>
+          <Pressable hitSlop={8} onPress={() => setIsEditingInlineGoals(false)}>
+            <Ionicons name="close" size={20} color={Palette.textSecondary} />
+          </Pressable>
+        </View>
+        <View style={{ gap: 12, marginTop: 14 }}>
+          <MiniInput
+            label="Calorie Budget (kcal)"
+            value={profileGoalCalories}
+            onChangeText={(val) => {
+              setProfileGoalCalories(val);
+              const m = macrosFor(parseInt(val) || 2000, profileDietType);
+              setProfileProtein(String(m.protein));
+              setProfileCarbs(String(m.carbs));
+              setProfileFats(String(m.fats));
+            }}
+          />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <MiniInput label="Protein (g)" value={profileProtein} onChangeText={setProfileProtein} color={MacroColors.protein} />
+            <MiniInput label="Carbs (g)" value={profileCarbs} onChangeText={setProfileCarbs} color={MacroColors.carbs} />
+            <MiniInput label="Fats (g)" value={profileFats} onChangeText={setProfileFats} color={MacroColors.fats} />
+          </View>
+          <GradientButton
+            id="save-inline-budgets"
+            label="Save Budgets"
+            icon="checkmark"
+            onPress={() => {
+              handleUpdateProfile();
+              setIsEditingInlineGoals(false);
+            }}
+          />
+        </View>
+      </GlassCard>
+    </Animated.View>
+  );
 
-              {/* Weekly SVG Chart */}
-              <View style={styles.svgContainer}>
-                <Svg width={340} height={120}>
-                  {/* Grid Lines */}
-                  <Path d="M0 20 L340 20" stroke="rgba(255,255,255,0.05)" strokeWidth={1} />
-                  <Path d="M0 60 L340 60" stroke="rgba(255,255,255,0.05)" strokeWidth={1} />
-                  <Path d="M0 100 L340 100" stroke="rgba(255,255,255,0.05)" strokeWidth={1} />
-                  {/* Target Line */}
-                  <Path d="M0 50 L340 50" stroke="rgba(10, 132, 255, 0.25)" strokeWidth={1.5} strokeDasharray="4,4" />
+  const macros = (
+    <View>
+      <SectionHeader title="Macronutrients" subtitle="Daily goal breakdown" />
+      <View style={styles.macrosRow}>
+        <MacroCard name="Protein" eaten={eatenProt} goal={goalProt} color={MacroColors.protein} />
+        <MacroCard name="Carbs" eaten={eatenCarbs} goal={goalCarbs} color={MacroColors.carbs} />
+        <MacroCard name="Fats" eaten={eatenFats} goal={goalFats} color={MacroColors.fats} />
+      </View>
+    </View>
+  );
 
-                  {/* Gradient Background under path */}
-                  <Defs>
-                    <LinearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-                      <Stop offset="0%" stopColor="#0a84ff" stopOpacity={0.6} />
-                      <Stop offset="100%" stopColor="#bf5af2" stopOpacity={0} />
-                    </LinearGradient>
-                  </Defs>
+  const widgets = (
+    <View>
+      <SectionHeader title="Quick Widgets" subtitle="Hydration & activity" />
+      <View style={[styles.widgetsRow, { flexDirection: isSmall ? 'column' : 'row' }]}>
+        {/* Water */}
+        <GlassCard style={styles.widget} tint={Gradients.ocean} tintOpacity={0.05}>
+          <View style={styles.widgetHeader}>
+            <IconBadge icon="water" color={Palette.cyan} size={30} />
+            <Text style={[styles.widgetTitle, { fontSize: fs(14) }]}>Water</Text>
+          </View>
+          <Text style={[styles.widgetValue, { fontSize: fs(24) }]}>
+            {waterMl}
+            <Text style={[styles.widgetUnit, { fontSize: fs(12) }]}> / 2000 ml</Text>
+          </Text>
+          <View style={styles.glassesRow}>
+            {Array.from({ length: 8 }).map((_, idx) => (
+              <Pressable
+                key={idx}
+                hitSlop={4}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setWaterLevel(idx + 1);
+                }}
+                style={[
+                  styles.glass,
+                  idx < activeGlasses && { backgroundColor: Palette.cyan, borderColor: Palette.cyan },
+                ]}
+              />
+            ))}
+          </View>
+          <GradientButton id="add-water" label="+250 ml" icon="add" size="sm" colors={Gradients.ocean} onPress={() => addWater(250)} />
+        </GlassCard>
 
-                  {/* Area fill */}
-                  {chartData.dArea ? <Path d={chartData.dArea} fill="url(#areaGrad)" /> : null}
+        {/* Cardio */}
+        <GlassCard style={styles.widget} tint={Gradients.fire} tintOpacity={0.05}>
+          <View style={styles.widgetHeader}>
+            <IconBadge icon="flame" color={Palette.orange} size={30} />
+            <Text style={[styles.widgetTitle, { fontSize: fs(14) }]}>Cardio</Text>
+          </View>
+          <Text style={[styles.widgetValue, { fontSize: fs(24) }]}>
+            {activeBurn}
+            <Text style={[styles.widgetUnit, { fontSize: fs(12) }]}> kcal burned</Text>
+          </Text>
+          <View style={styles.cardioRow}>
+            <Ionicons name="bicycle" size={fs(24)} color={activeBurn > 0 ? Palette.orange : Palette.textMuted} />
+            <Text style={[styles.mutedText, { fontSize: fs(11), flex: 1 }]}>
+              {activeBurn > 0 ? `${Math.round(activeBurn / 150)} workout(s) logged` : 'No workouts yet today'}
+            </Text>
+          </View>
+          <GradientButton id="log-workout" label="Log +150" icon="add" size="sm" colors={Gradients.fire} onPress={logCardio} />
+        </GlassCard>
+      </View>
+    </View>
+  );
 
-                  {/* Bezier line */}
-                  {chartData.dLine ? (
-                    <Path
-                      d={chartData.dLine}
-                      fill="none"
-                      stroke="#0a84ff"
-                      strokeWidth={3}
-                      strokeLinecap="round"
-                    />
-                  ) : null}
+  const presetCardWidth = isTablet ? colWidth(isWide ? 4 : 3, 14) : sz(170);
+  const presetCard = (food: (typeof FOOD_PRESETS)[number]) => (
+    <Pressable
+      key={food.id}
+      nativeID={`preset-${food.id}`}
+      style={({ pressed }) => [
+        styles.presetCard,
+        { width: presetCardWidth, height: presetCardWidth * (isTablet ? 0.8 : 1.05), transform: [{ scale: pressed ? 0.97 : 1 }] },
+      ]}
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        router.push({ pathname: '/explore', params: { presetId: food.id } });
+      }}>
+      <Image source={{ uri: food.image }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
+      <GradientView
+        colors={['rgba(9,13,22,0)', 'rgba(9,13,22,0.92)']}
+        start={{ x: 0, y: 0.25 }}
+        end={{ x: 0, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={styles.presetBadge}>
+        <Text style={styles.presetBadgeText}>{food.calories} kcal</Text>
+      </View>
+      <View style={styles.presetInfo}>
+        <Text style={[styles.presetTitle, { fontSize: fs(13) }]} numberOfLines={2}>
+          {food.name}
+        </Text>
+        <Text style={[styles.presetSub, { fontSize: fs(11) }]}>{food.macroType}</Text>
+      </View>
+    </Pressable>
+  );
 
-                  {/* Coordinate pulsing nodes */}
-                  {chartData.points.map((p, idx) => (
+  const presets = (
+    <View>
+      <SectionHeader title="Quick Food Presets" subtitle="Tap to run an instant AI scan" />
+      {isTablet ? (
+        <View style={styles.wrapGrid}>{FOOD_PRESETS.map(presetCard)}</View>
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginHorizontal: -gutter }}
+          contentContainerStyle={{ paddingHorizontal: gutter, gap: 12 }}>
+          {FOOD_PRESETS.map(presetCard)}
+        </ScrollView>
+      )}
+    </View>
+  );
+
+  /* -------------------------------- Trends -------------------------------- */
+
+  const trendsView = (
+    <View style={{ gap: 20 }}>
+      <Animated.View entering={FadeInDown.duration(450)}>
+        <GlassCard>
+          <View style={styles.rowBetween}>
+            <View>
+              <Text style={[styles.mutedText, { fontSize: fs(12) }]}>Calorie Intake · Last 7 days</Text>
+              <Text style={[styles.bigNumber, { fontSize: fs(28) }]}>
+                {avgCals}
+                <Text style={[styles.widgetUnit, { fontSize: fs(13) }]}> kcal avg</Text>
+              </Text>
+            </View>
+            <IconBadge icon="trending-up" color={Palette.emerald} size={40} />
+          </View>
+
+          <View style={{ marginTop: 16 }} onLayout={(e) => setChartWidth(e.nativeEvent.layout.width)}>
+            {chart && (
+              <Svg width={chartWidth} height={chartHeight}>
+                <Defs>
+                  <LinearGradient id="hubAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0%" stopColor={Palette.emerald} stopOpacity={0.45} />
+                    <Stop offset="100%" stopColor={Palette.cyan} stopOpacity={0} />
+                  </LinearGradient>
+                  <LinearGradient id="hubLineGrad" x1="0" y1="0" x2="1" y2="0">
+                    <Stop offset="0%" stopColor={Palette.emerald} />
+                    <Stop offset="100%" stopColor={Palette.cyan} />
+                  </LinearGradient>
+                </Defs>
+                {[0.25, 0.5, 0.75].map((f) => (
+                  <Line key={f} x1={0} x2={chartWidth} y1={chartHeight * f} y2={chartHeight * f} stroke="rgba(255,255,255,0.05)" strokeWidth={1} />
+                ))}
+                <Line x1={0} x2={chartWidth} y1={chart.goalY} y2={chart.goalY} stroke={Palette.violet} strokeOpacity={0.6} strokeWidth={1.5} strokeDasharray="5,5" />
+                <Path d={chart.dArea} fill="url(#hubAreaGrad)" />
+                <Path d={chart.dLine} fill="none" stroke="url(#hubLineGrad)" strokeWidth={3} strokeLinecap="round" />
+                {chart.points.map((p, idx) => {
+                  const isToday = idx === chart.points.length - 1;
+                  return (
                     <Circle
                       key={idx}
                       cx={p.x}
                       cy={p.y}
-                      r={idx === 6 ? 6 : 4}
-                      fill={idx === 6 ? '#bf5af2' : '#0a84ff'}
-                      stroke="#ffffff"
-                      strokeWidth={1.5}
+                      r={isToday ? 6 : 4}
+                      fill={isToday ? Palette.cyan : Palette.bg}
+                      stroke={isToday ? '#ffffff' : Palette.emerald}
+                      strokeWidth={2}
                     />
-                  ))}
-                </Svg>
-              </View>
+                  );
+                })}
+              </Svg>
+            )}
+          </View>
+          <View style={styles.axisRow}>
+            {weekLabels.map((d, idx) => (
+              <Text
+                key={idx}
+                style={[
+                  styles.axisText,
+                  { fontSize: fs(10) },
+                  idx === weekLabels.length - 1 && { color: Palette.cyan, fontWeight: '800' },
+                ]}>
+                {d}
+              </Text>
+            ))}
+          </View>
+          <View style={styles.legendRow}>
+            <View style={[styles.legendLine, { backgroundColor: Palette.violet }]} />
+            <Text style={[styles.mutedText, { fontSize: fs(11) }]}>Daily goal ({goalCalories} kcal)</Text>
+          </View>
+        </GlassCard>
+      </Animated.View>
 
-              {/* Axis labels */}
-              <View style={styles.chartAxisRow}>
-                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, idx) => (
-                  <Text key={idx} style={[styles.axisText, { color: colors.textSecondary }]}>
-                    {day}
-                  </Text>
-                ))}
-              </View>
-            </View>
+      <View style={styles.statsGrid}>
+        <MiniStat icon="analytics" color={Palette.emerald} label="Average" value={`${avgCals}`} unit="kcal" width={isTablet ? colWidth(3) : colWidth(3, 10)} />
+        <MiniStat icon="trophy" color={Palette.amber} label="Peak day" value={`${bestDay}`} unit="kcal" width={isTablet ? colWidth(3) : colWidth(3, 10)} />
+        <MiniStat icon="today" color={Palette.cyan} label="Today" value={`${eatenCals}`} unit="kcal" width={isTablet ? colWidth(3) : colWidth(3, 10)} />
+      </View>
 
-            {/* Today's logged meals list */}
-            <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>Today's Logged Meals</Text>
-              <Text style={[styles.sectionSubtitle, { color: colors.textSecondary }]}>Manage your food history</Text>
-            </View>
-
-            {state.logs.length === 0 ? (
-              <View style={[styles.emptyTimeline, { backgroundColor: colors.backgroundElement }]}>
-                <Ionicons name="restaurant-outline" size={32} color={colors.textSecondary} />
-                <Text style={[styles.emptyTextTitle, { color: colors.text }]}>No meals logged yet</Text>
-                <Text style={[styles.emptyTextSub, { color: colors.textSecondary }]}>
-                  Navigate to the Scan tab to analyze a meal!
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.timelineContainer}>
-                {state.logs
-                  .slice()
-                  .reverse()
-                  .map((item) => (
-                    <View
-                      key={item.id}
-                      style={[styles.timelineItem, { backgroundColor: colors.backgroundElement }]}
-                    >
-                      <View
-                        style={[
-                          styles.timelineIconBox,
-                          {
-                            backgroundColor:
-                              item.type === 'breakfast'
-                                ? '#0a84ff'
-                                : item.type === 'lunch'
-                                ? '#ff9f0a'
-                                : item.type === 'dinner'
-                                ? '#bf5af2'
-                                : '#30d158'
-                          }
-                        ]}
-                      >
-                        <Ionicons
-                          name={
-                            item.type === 'breakfast'
-                              ? 'cafe'
-                              : item.type === 'lunch'
-                              ? 'fast-food'
-                              : item.type === 'dinner'
-                              ? 'restaurant'
-                              : 'nutrition'
-                          }
-                          size={18}
-                          color="#ffffff"
-                        />
-                      </View>
-                      <View style={styles.timelineInfo}>
-                        <Text style={[styles.timelineTitle, { color: colors.text }]}>{item.name}</Text>
-                        <Text style={[styles.timelineSubText, { color: colors.textSecondary }]}>
-                          {item.time} • Portion {item.portion}x • P: {item.protein}g C: {item.carbs}g F:{' '}
-                          {item.fats}g
+      <View>
+        <SectionHeader
+          title="Today's Meals"
+          subtitle={`${state.logs.length} logged · ${eatenCals} kcal`}
+          right={
+            <Pressable nativeID="go-scan" onPress={() => router.push('/explore')} style={styles.linkPill}>
+              <Ionicons name="add" size={14} color={Palette.emerald} />
+              <Text style={styles.linkPillText}>Add</Text>
+            </Pressable>
+          }
+        />
+        {state.logs.length === 0 ? (
+          <GlassCard style={styles.emptyCard}>
+            <IconBadge icon="restaurant-outline" color={Palette.textSecondary} size={52} />
+            <Text style={[styles.cardTitle, { fontSize: fs(16), marginTop: 10 }]}>No meals logged yet</Text>
+            <Text style={[styles.mutedText, { fontSize: fs(12), textAlign: 'center' }]}>
+              Head to the Scanner tab to analyze your first meal.
+            </Text>
+          </GlassCard>
+        ) : (
+          <View style={styles.wrapGrid}>
+            {state.logs
+              .slice()
+              .reverse()
+              .map((item, i) => {
+                const meta = MealTypeStyle[item.type] ?? MealTypeStyle.snack;
+                return (
+                  <Animated.View
+                    key={item.id}
+                    entering={FadeInDown.delay(i * 60).duration(350)}
+                    style={{ width: isTablet ? colWidth(2) : '100%' }}>
+                    <GlassCard style={styles.mealRow}>
+                      <IconBadge icon={meta.icon} color={meta.color} size={42} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.mealTitle, { fontSize: fs(14) }]} numberOfLines={1}>
+                          {item.name}
                         </Text>
+                        <Text style={[styles.mutedText, { fontSize: fs(11) }]} numberOfLines={1}>
+                          {item.time} · {meta.label}
+                        </Text>
+                        <View style={styles.macroChips}>
+                          <MacroChip label="P" value={item.protein} color={MacroColors.protein} />
+                          <MacroChip label="C" value={item.carbs} color={MacroColors.carbs} />
+                          <MacroChip label="F" value={item.fats} color={MacroColors.fats} />
+                        </View>
                       </View>
-                      <View style={styles.timelineActionRow}>
-                        <Text style={[styles.timelineCals, { color: colors.text }]}>{item.calories} kcal</Text>
-                        <Pressable style={styles.timelineTrashBtn} onPress={() => deleteMeal(item.id)}>
-                          <Ionicons name="trash-outline" size={16} color="#ff453a" />
+                      <View style={{ alignItems: 'flex-end', gap: 8 }}>
+                        <Text style={[styles.mealCals, { fontSize: fs(15) }]}>{item.calories}</Text>
+                        <Pressable
+                          nativeID={`delete-meal-${item.id}`}
+                          hitSlop={8}
+                          style={styles.trashBtn}
+                          onPress={() => {
+                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                            deleteMeal(item.id);
+                          }}>
+                          <Ionicons name="trash-outline" size={15} color={Palette.red} />
                         </Pressable>
                       </View>
-                    </View>
-                  ))}
-              </View>
-            )}
-
-            {/* Clear database row */}
-            <Pressable
-              style={[styles.clearBtn, { borderColor: colors.backgroundSelected }]}
-              onPress={resetDailyLogs}
-            >
-              <Ionicons name="refresh" size={16} color="#ff453a" />
-              <Text style={styles.clearBtnText}>Reset Daily Health Data</Text>
-            </Pressable>
+                    </GlassCard>
+                  </Animated.View>
+                );
+              })}
           </View>
         )}
+      </View>
 
-        {/* --- 3. PROFILE VIEW --- */}
-        {activeSegment === 'profile' && (
-          <View style={styles.paneContainer}>
-            {/* Quick Profile Summary Header Card */}
-            <View style={[styles.card, styles.profileCard, { backgroundColor: colors.backgroundElement }]}>
-              <View style={styles.profileAvatarBox}>
-                <Text style={styles.avatarText}>{profileName.charAt(0).toUpperCase() || 'A'}</Text>
-              </View>
-              <Text style={[styles.profileNameDisplay, { color: colors.text }]}>{profileName}</Text>
-              <Text style={[styles.profileSubDisplay, { color: colors.textSecondary }]}>
-                Goal: Target {profileTargetWeight}kg • {profileDietType.toUpperCase()}
-              </Text>
-            </View>
+      <GradientButton
+        id="reset-daily"
+        label="Reset Daily Health Data"
+        icon="refresh"
+        variant="ghost"
+        colors={[Palette.red, Palette.red]}
+        onPress={resetDailyLogs}
+      />
+    </View>
+  );
 
-            {/* Form Settings */}
-            <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>Settings & Budgets</Text>
-              <Text style={[styles.sectionSubtitle, { color: colors.textSecondary }]}>
-                Customize weights and nutrition
-              </Text>
-            </View>
+  /* -------------------------------- Profile ------------------------------- */
 
-            <View style={[styles.formContainer, { backgroundColor: colors.backgroundElement }]}>
-              {/* Name */}
-              <View style={styles.formRow}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <Text style={[styles.formLabel, { color: colors.text }]}>My Name</Text>
-                  {activeEditingField === 'name' && (
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#0a84ff' }}>Updating...</Text>
-                  )}
-                  {(showSaveSuccess === 'name' || showSaveSuccess === 'all') && (
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#30d158' }}>✓ Saved</Text>
-                  )}
-                </View>
-                <TextInput
-                  style={[
-                    styles.formInput,
-                    { color: colors.text, borderColor: colors.backgroundSelected },
-                    activeEditingField === 'name' && { borderColor: '#0a84ff', borderWidth: 1.5 }
-                  ]}
-                  value={profileName}
-                  onChangeText={(val) => {
-                    setProfileName(val);
-                    performLiveUpdate('name', val);
-                  }}
-                  onFocus={() => setActiveEditingField('name')}
-                  onBlur={() => flushPendingSave('name', profileName)}
-                  placeholder="Enter name"
-                  placeholderTextColor={colors.textSecondary}
-                />
-              </View>
+  const fields: {
+    key: string;
+    label: string;
+    icon: IconName;
+    value: string;
+    set: (v: string) => void;
+    keyboard?: KeyboardTypeOptions;
+    placeholder?: string;
+    color?: string;
+  }[] = [
+    { key: 'name', label: 'Display name', icon: 'person-outline', value: profileName, set: setProfileName, placeholder: 'Enter name' },
+    { key: 'goalCalories', label: 'Calorie goal (kcal)', icon: 'flag-outline', value: profileGoalCalories, set: setProfileGoalCalories, keyboard: 'numeric', placeholder: '2000', color: MacroColors.calories },
+    { key: 'weight', label: 'Current weight (kg)', icon: 'body-outline', value: profileWeight, set: setProfileWeight, keyboard: 'numeric', placeholder: '74' },
+    { key: 'targetWeight', label: 'Target weight (kg)', icon: 'trophy-outline', value: profileTargetWeight, set: setProfileTargetWeight, keyboard: 'numeric', placeholder: '72' },
+    { key: 'protein', label: 'Protein goal (g)', icon: 'fish-outline', value: profileProtein, set: setProfileProtein, keyboard: 'numeric', color: MacroColors.protein },
+    { key: 'carbs', label: 'Carbs goal (g)', icon: 'pizza-outline', value: profileCarbs, set: setProfileCarbs, keyboard: 'numeric', color: MacroColors.carbs },
+    { key: 'fats', label: 'Fats goal (g)', icon: 'water-outline', value: profileFats, set: setProfileFats, keyboard: 'numeric', color: MacroColors.fats },
+  ];
 
-              {/* Calorie Budget */}
-              <View style={styles.formRow}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <Text style={[styles.formLabel, { color: colors.text }]}>Calorie Goal (kcal)</Text>
-                  {activeEditingField === 'goalCalories' && (
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#0a84ff' }}>Updating...</Text>
-                  )}
-                  {(showSaveSuccess === 'goalCalories' || showSaveSuccess === 'all') && (
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#30d158' }}>✓ Saved</Text>
-                  )}
-                </View>
-                <TextInput
-                  style={[
-                    styles.formInput,
-                    { color: colors.text, borderColor: colors.backgroundSelected },
-                    activeEditingField === 'goalCalories' && { borderColor: '#0a84ff', borderWidth: 1.5 }
-                  ]}
-                  value={profileGoalCalories}
-                  onChangeText={(val) => {
-                    setProfileGoalCalories(val);
-                    performLiveUpdate('goalCalories', val);
-                  }}
-                  onFocus={() => setActiveEditingField('goalCalories')}
-                  onBlur={() => flushPendingSave('goalCalories', profileGoalCalories)}
-                  keyboardType="numeric"
-                  placeholder="2000"
-                />
-              </View>
+  const weightDiff = (parseFloat(profileWeight) || 0) - (parseFloat(profileTargetWeight) || 0);
+  const avatar = sz(isTablet ? 88 : 72);
 
-              {/* Weight */}
-              <View style={styles.formRow}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <Text style={[styles.formLabel, { color: colors.text }]}>Current Weight (kg)</Text>
-                  {activeEditingField === 'weight' && (
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#0a84ff' }}>Updating...</Text>
-                  )}
-                  {(showSaveSuccess === 'weight' || showSaveSuccess === 'all') && (
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#30d158' }}>✓ Saved</Text>
-                  )}
-                </View>
-                <TextInput
-                  style={[
-                    styles.formInput,
-                    { color: colors.text, borderColor: colors.backgroundSelected },
-                    activeEditingField === 'weight' && { borderColor: '#0a84ff', borderWidth: 1.5 }
-                  ]}
-                  value={profileWeight}
-                  onChangeText={(val) => {
-                    setProfileWeight(val);
-                    performLiveUpdate('weight', val);
-                  }}
-                  onFocus={() => setActiveEditingField('weight')}
-                  onBlur={() => flushPendingSave('weight', profileWeight)}
-                  keyboardType="numeric"
-                  placeholder="74"
-                />
-              </View>
-
-              {/* Target Weight */}
-              <View style={styles.formRow}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <Text style={[styles.formLabel, { color: colors.text }]}>Target Weight (kg)</Text>
-                  {activeEditingField === 'targetWeight' && (
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#0a84ff' }}>Updating...</Text>
-                  )}
-                  {(showSaveSuccess === 'targetWeight' || showSaveSuccess === 'all') && (
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#30d158' }}>✓ Saved</Text>
-                  )}
-                </View>
-                <TextInput
-                  style={[
-                    styles.formInput,
-                    { color: colors.text, borderColor: colors.backgroundSelected },
-                    activeEditingField === 'targetWeight' && { borderColor: '#0a84ff', borderWidth: 1.5 }
-                  ]}
-                  value={profileTargetWeight}
-                  onChangeText={(val) => {
-                    setProfileTargetWeight(val);
-                    performLiveUpdate('targetWeight', val);
-                  }}
-                  onFocus={() => setActiveEditingField('targetWeight')}
-                  onBlur={() => flushPendingSave('targetWeight', profileTargetWeight)}
-                  keyboardType="numeric"
-                  placeholder="72"
-                />
-              </View>
-
-              {/* Diet Type Selector */}
-              <View style={styles.formRow}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <Text style={[styles.formLabel, { color: colors.text }]}>Diet Standard</Text>
-                  {(showSaveSuccess === 'dietType' || showSaveSuccess === 'all') && (
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#30d158' }}>✓ Saved & Recalculated Macros</Text>
-                  )}
-                </View>
-                <View style={styles.dietPillsContainer}>
-                  {([
-                    { label: 'Balanced', value: 'balanced' },
-                    { label: 'High-Prot', value: 'highprotein' },
-                    { label: 'Keto', value: 'keto' },
-                    { label: 'Vegan', value: 'vegan' }
-                  ] as const).map((diet) => (
-                    <Pressable
-                      key={diet.value}
-                      style={[
-                        styles.dietPill,
-                        { backgroundColor: colors.backgroundSelected },
-                        profileDietType === diet.value && { backgroundColor: '#0a84ff' }
-                      ]}
-                      onPress={() => handleDietChange(diet.value)}
-                    >
-                      <Text
-                        style={[
-                          styles.dietPillText,
-                          { color: colors.text },
-                          profileDietType === diet.value && { color: '#ffffff', fontWeight: 'bold' }
-                        ]}
-                      >
-                        {diet.label}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-
-              {/* Manual Protein */}
-              <View style={styles.formRow}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <Text style={[styles.formLabel, { color: colors.text }]}>Protein Goal (g)</Text>
-                  {activeEditingField === 'protein' && (
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#0a84ff' }}>Updating...</Text>
-                  )}
-                  {(showSaveSuccess === 'protein' || showSaveSuccess === 'all') && (
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#30d158' }}>✓ Saved</Text>
-                  )}
-                </View>
-                <TextInput
-                  style={[
-                    styles.formInput,
-                    { color: colors.text, borderColor: colors.backgroundSelected },
-                    activeEditingField === 'protein' && { borderColor: '#0a84ff', borderWidth: 1.5 }
-                  ]}
-                  value={profileProtein}
-                  onChangeText={(val) => {
-                    setProfileProtein(val);
-                    performLiveUpdate('protein', val);
-                  }}
-                  onFocus={() => setActiveEditingField('protein')}
-                  onBlur={() => flushPendingSave('protein', profileProtein)}
-                  keyboardType="numeric"
-                />
-              </View>
-
-              {/* Manual Carbs */}
-              <View style={styles.formRow}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <Text style={[styles.formLabel, { color: colors.text }]}>Carbs Goal (g)</Text>
-                  {activeEditingField === 'carbs' && (
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#0a84ff' }}>Updating...</Text>
-                  )}
-                  {(showSaveSuccess === 'carbs' || showSaveSuccess === 'all') && (
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#30d158' }}>✓ Saved</Text>
-                  )}
-                </View>
-                <TextInput
-                  style={[
-                    styles.formInput,
-                    { color: colors.text, borderColor: colors.backgroundSelected },
-                    activeEditingField === 'carbs' && { borderColor: '#0a84ff', borderWidth: 1.5 }
-                  ]}
-                  value={profileCarbs}
-                  onChangeText={(val) => {
-                    setProfileCarbs(val);
-                    performLiveUpdate('carbs', val);
-                  }}
-                  onFocus={() => setActiveEditingField('carbs')}
-                  onBlur={() => flushPendingSave('carbs', profileCarbs)}
-                  keyboardType="numeric"
-                />
-              </View>
-
-              {/* Manual Fats */}
-              <View style={styles.formRow}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <Text style={[styles.formLabel, { color: colors.text }]}>Fats Goal (g)</Text>
-                  {activeEditingField === 'fats' && (
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#0a84ff' }}>Updating...</Text>
-                  )}
-                  {(showSaveSuccess === 'fats' || showSaveSuccess === 'all') && (
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#30d158' }}>✓ Saved</Text>
-                  )}
-                </View>
-                <TextInput
-                  style={[
-                    styles.formInput,
-                    { color: colors.text, borderColor: colors.backgroundSelected },
-                    activeEditingField === 'fats' && { borderColor: '#0a84ff', borderWidth: 1.5 }
-                  ]}
-                  value={profileFats}
-                  onChangeText={(val) => {
-                    setProfileFats(val);
-                    performLiveUpdate('fats', val);
-                  }}
-                  onFocus={() => setActiveEditingField('fats')}
-                  onBlur={() => flushPendingSave('fats', profileFats)}
-                  keyboardType="numeric"
-                />
-              </View>
-            </View>
-
-            <Pressable style={styles.saveBtn} onPress={handleUpdateProfile}>
-              <Ionicons name="checkmark-circle" size={20} color="#ffffff" />
-              <Text style={styles.saveBtnText}>Update Profile Budgets</Text>
-            </Pressable>
+  const profileView = (
+    <View style={{ gap: 20 }}>
+      <Animated.View entering={FadeInDown.duration(450)}>
+        <GlassCard tint={Gradients.violet} tintOpacity={0.14} style={{ alignItems: 'center' }}>
+          <GradientView colors={Gradients.violet} style={{ width: avatar, height: avatar, borderRadius: avatar / 2, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={[styles.avatarText, { fontSize: avatar * 0.42 }]}>
+              {profileName.charAt(0).toUpperCase() || 'A'}
+            </Text>
+          </GradientView>
+          <Text style={[styles.profileName, { fontSize: fs(22) }]}>{profileName || 'Your name'}</Text>
+          <Text style={[styles.mutedText, { fontSize: fs(12) }]}>
+            {DIETS.find((d) => d.value === profileDietType)?.label} plan
+          </Text>
+          <View style={styles.profileStats}>
+            <ProfileStat label="Current" value={`${profileWeight || '–'} kg`} />
+            <View style={styles.profileDivider} />
+            <ProfileStat label="Target" value={`${profileTargetWeight || '–'} kg`} />
+            <View style={styles.profileDivider} />
+            <ProfileStat label="To go" value={`${Math.abs(weightDiff).toFixed(1)} kg`} />
           </View>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+        </GlassCard>
+      </Animated.View>
+
+      <View>
+        <SectionHeader
+          title="Diet Standard"
+          subtitle="Macros are recalculated automatically"
+          right={
+            (showSaveSuccess === 'dietType' || showSaveSuccess === 'all') && (
+              <Text style={styles.savedText}>✓ Saved</Text>
+            )
+          }
+        />
+        <View style={styles.wrapGrid}>
+          {DIETS.map((diet) => {
+            const active = profileDietType === diet.value;
+            const w = isTablet ? colWidth(4, 12) : colWidth(2, 12);
+            const inner = (
+              <View style={styles.dietInner}>
+                <Ionicons name={diet.icon} size={18} color={active ? '#04121A' : Palette.textSecondary} />
+                <Text style={[styles.dietText, { fontSize: fs(13), color: active ? '#04121A' : Palette.text }]}>
+                  {diet.label}
+                </Text>
+              </View>
+            );
+            return (
+              <Pressable key={diet.value} nativeID={`diet-${diet.value}`} style={{ width: w }} onPress={() => handleDietChange(diet.value)}>
+                {active ? (
+                  <GradientView colors={Gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.dietPill}>
+                    {inner}
+                  </GradientView>
+                ) : (
+                  <View style={[styles.dietPill, styles.dietPillIdle]}>{inner}</View>
+                )}
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View>
+        <SectionHeader title="Settings & Budgets" subtitle="Changes save automatically as you type" />
+        <GlassCard>
+          <View style={styles.wrapGrid}>
+            {fields.map((f) => (
+              <View key={f.key} style={{ width: isTablet ? colWidth(2, 12, r.contentWidth - 38) : '100%' }}>
+                <FormField
+                  id={`field-${f.key}`}
+                  label={f.label}
+                  icon={f.icon}
+                  color={f.color}
+                  value={f.value}
+                  placeholder={f.placeholder}
+                  keyboardType={f.keyboard}
+                  isEditing={activeEditingField === f.key}
+                  isSaved={showSaveSuccess === f.key || showSaveSuccess === 'all'}
+                  onChangeText={(val) => {
+                    f.set(val);
+                    performLiveUpdate(f.key, val);
+                  }}
+                  onFocus={() => setActiveEditingField(f.key)}
+                  onBlur={() => flushPendingSave(f.key, f.value)}
+                />
+              </View>
+            ))}
+          </View>
+        </GlassCard>
+      </View>
+
+      <GradientButton id="update-profile" label="Update Profile Budgets" icon="checkmark-circle" size="lg" onPress={handleUpdateProfile} />
+    </View>
+  );
+
+  /* -------------------------------- Render -------------------------------- */
+
+  return (
+    <View style={styles.root}>
+      <ScreenBackground />
+      <SafeAreaView style={{ flex: 1 }} edges={['top', 'left', 'right']}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingHorizontal: gutter, maxWidth, paddingBottom: BottomTabInset + 40 },
+          ]}>
+          <ScreenHeader
+            eyebrow={`${greeting()}, ${firstName}`}
+            title="Your Daily Hub"
+            right={
+              <Pressable nativeID="header-avatar" onPress={() => setActiveSegment('profile')}>
+                <GradientView colors={Gradients.violet} style={[styles.headerAvatar, { width: sz(46), height: sz(46), borderRadius: sz(23) }]}>
+                  <Text style={[styles.avatarText, { fontSize: sz(18) }]}>{firstName.charAt(0).toUpperCase()}</Text>
+                </GradientView>
+              </Pressable>
+            }
+          />
+
+          <SegmentedControl
+            options={SEGMENTS}
+            value={activeSegment}
+            onChange={setActiveSegment}
+            style={{ marginBottom: 22, maxWidth: isTablet ? 520 : undefined }}
+          />
+
+          {activeSegment === 'summary' && (
+            <View style={{ gap: 22 }}>
+              <View style={{ flexDirection: isTablet ? 'row' : 'column', gap: 22 }}>
+                <View style={{ flex: isTablet ? 1 : undefined, gap: 22 }}>
+                  {heroCard}
+                  {inlineGoalEditor}
+                  {macros}
+                </View>
+                <View style={{ flex: isTablet ? 1 : undefined }}>{widgets}</View>
+              </View>
+              {presets}
+            </View>
+          )}
+
+          {activeSegment === 'trends' && trendsView}
+          {activeSegment === 'profile' && profileView}
+        </ScrollView>
+      </SafeAreaView>
+    </View>
   );
 }
 
+/* -------------------------------------------------------------------------- */
+/*                               Small components                             */
+/* -------------------------------------------------------------------------- */
+
+function StatRow({
+  icon,
+  color,
+  label,
+  value,
+  action,
+}: {
+  icon: IconName;
+  color: string;
+  label: string;
+  value: string;
+  action?: React.ReactNode;
+}) {
+  const { fs } = useResponsive();
+  return (
+    <View style={styles.statRow}>
+      <IconBadge icon={icon} color={color} size={34} />
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.mutedText, { fontSize: fs(11) }]}>{label}</Text>
+        <Text style={[styles.statValue, { fontSize: fs(15) }]} numberOfLines={1}>
+          {value}
+        </Text>
+      </View>
+      {action}
+    </View>
+  );
+}
+
+function MacroCard({ name, eaten, goal, color }: { name: string; eaten: number; goal: number; color: string }) {
+  const { fs, isSmall, isTablet } = useResponsive();
+  const ring = isSmall ? 50 : isTablet ? 72 : 58;
+  const pct = Math.round((eaten / Math.max(1, goal)) * 100);
+  return (
+    <GlassCard style={styles.macroCard}>
+      <ProgressRing size={ring} stroke={6} progress={eaten / Math.max(1, goal)} colors={[color, color]}>
+        <Text style={[styles.macroPct, { fontSize: fs(12), color }]}>{pct}%</Text>
+      </ProgressRing>
+      <Text style={[styles.macroName, { fontSize: fs(12) }]}>{name}</Text>
+      <Text style={[styles.macroValue, { fontSize: fs(14) }]}>
+        {eaten}
+        <Text style={[styles.mutedText, { fontSize: fs(11) }]}>/{goal}g</Text>
+      </Text>
+    </GlassCard>
+  );
+}
+
+function MiniInput({
+  label,
+  value,
+  onChangeText,
+  color = Palette.emerald,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (v: string) => void;
+  color?: string;
+}) {
+  const { fs } = useResponsive();
+  return (
+    <View style={{ flex: 1, gap: 6 }}>
+      <Text style={[styles.inputLabel, { fontSize: fs(11) }]} numberOfLines={1}>
+        {label}
+      </Text>
+      <TextInput
+        style={[styles.input, { fontSize: fs(15), borderColor: color + '40' }]}
+        value={value}
+        onChangeText={onChangeText}
+        keyboardType="numeric"
+        placeholderTextColor={Palette.textMuted}
+      />
+    </View>
+  );
+}
+
+function FormField({
+  id,
+  label,
+  icon,
+  color = Palette.emerald,
+  value,
+  placeholder,
+  keyboardType,
+  isEditing,
+  isSaved,
+  onChangeText,
+  onFocus,
+  onBlur,
+}: {
+  id: string;
+  label: string;
+  icon: IconName;
+  color?: string;
+  value: string;
+  placeholder?: string;
+  keyboardType?: KeyboardTypeOptions;
+  isEditing: boolean;
+  isSaved: boolean;
+  onChangeText: (v: string) => void;
+  onFocus: () => void;
+  onBlur: () => void;
+}) {
+  const { fs } = useResponsive();
+  return (
+    <View style={{ gap: 7, marginBottom: 14 }}>
+      <View style={styles.rowBetween}>
+        <Text style={[styles.inputLabel, { fontSize: fs(12) }]}>{label}</Text>
+        {isEditing && <Text style={[styles.statusText, { color: Palette.cyan }]}>Updating…</Text>}
+        {!isEditing && isSaved && <Text style={styles.savedText}>✓ Saved</Text>}
+      </View>
+      <View style={[styles.inputWrap, isEditing && { borderColor: color, backgroundColor: color + '10' }]}>
+        <Ionicons name={icon} size={17} color={isEditing ? color : Palette.textMuted} />
+        <TextInput
+          nativeID={id}
+          style={[styles.inputBare, { fontSize: fs(15) }]}
+          value={value}
+          onChangeText={onChangeText}
+          onFocus={onFocus}
+          onBlur={onBlur}
+          keyboardType={keyboardType}
+          placeholder={placeholder}
+          placeholderTextColor={Palette.textMuted}
+        />
+      </View>
+    </View>
+  );
+}
+
+function MiniStat({
+  icon,
+  color,
+  label,
+  value,
+  unit,
+  width,
+}: {
+  icon: IconName;
+  color: string;
+  label: string;
+  value: string;
+  unit: string;
+  width: number;
+}) {
+  const { fs } = useResponsive();
+  return (
+    <GlassCard style={{ width, gap: 8 }}>
+      <IconBadge icon={icon} color={color} size={30} />
+      <Text style={[styles.statValue, { fontSize: fs(18) }]} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+        <Text style={[styles.mutedText, { fontSize: fs(10) }]}> {unit}</Text>
+      </Text>
+      <Text style={[styles.mutedText, { fontSize: fs(11) }]}>{label}</Text>
+    </GlassCard>
+  );
+}
+
+function MacroChip({ label, value, color }: { label: string; value: number; color: string }) {
+  return (
+    <View style={[styles.chip, { backgroundColor: color + '18', borderColor: color + '33' }]}>
+      <Text style={[styles.chipText, { color }]}>
+        {label} {value}g
+      </Text>
+    </View>
+  );
+}
+
+function ProfileStat({ label, value }: { label: string; value: string }) {
+  const { fs } = useResponsive();
+  return (
+    <View style={{ alignItems: 'center', flex: 1 }}>
+      <Text style={[styles.statValue, { fontSize: fs(16) }]}>{value}</Text>
+      <Text style={[styles.mutedText, { fontSize: fs(11) }]}>{label}</Text>
+    </View>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*                                   Styles                                   */
+/* -------------------------------------------------------------------------- */
+
 const styles = StyleSheet.create({
-  rootContainer: {
-    flex: 1
-  },
-  loadingContainer: {
-    flex: 1,
+  root: { flex: 1, backgroundColor: Palette.bg },
+  scroll: { width: '100%', alignSelf: 'center' },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 14 },
+  loadingText: { color: Palette.textSecondary, fontSize: 15, fontWeight: '600' },
+
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  wrapGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  mutedText: { color: Palette.textSecondary, fontWeight: '500' },
+  cardTitle: { color: Palette.text, fontWeight: '800' },
+  bigNumber: { color: Palette.text, fontWeight: '800', letterSpacing: -0.6, marginTop: 4 },
+
+  headerAvatar: { alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#ffffff', fontWeight: '800' },
+
+  heroRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 20 },
+  heroStats: { flex: 1, minWidth: 130, gap: 14 },
+  ringValue: { color: Palette.text, fontWeight: '800', letterSpacing: -1 },
+  ringLabel: { fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1, marginTop: 2 },
+  statRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  statValue: { color: Palette.text, fontWeight: '800', marginTop: 1 },
+  editPill: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-    gap: 12
-  },
-  loadingText: {
-    fontSize: 15,
-    fontWeight: '500'
-  },
-  topHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.three
-  },
-  headerDate: {
-    fontSize: 12,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-    marginTop: 2
-  },
-  segmentedControl: {
-    flexDirection: 'row',
-    marginHorizontal: Spacing.four,
-    padding: 4,
-    borderRadius: 12,
-    gap: 4
-  },
-  segmentBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: Spacing.two,
-    borderRadius: 8
-  },
-  segmentBtnActive: {
-    backgroundColor: '#0a84ff',
-    shadowColor: '#0a84ff',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 2
-  },
-  segmentBtnText: {
-    fontSize: 13,
-    fontWeight: '600'
-  },
-  scrollContent: {
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
-    maxWidth: MaxContentWidth,
-    alignSelf: 'center',
-    width: '100%'
-  },
-  paneContainer: {
-    gap: Spacing.four
-  },
-  card: {
-    borderRadius: 24,
-    padding: Spacing.four,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 4
-  },
-  calCard: {},
-  calRingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    flexWrap: 'wrap',
-    gap: Spacing.three
-  },
-  ringVisual: {
-    width: 128,
-    height: 128,
-    position: 'relative',
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-  ringCenterText: {
-    position: 'absolute',
-    textAlign: 'center',
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-  ringCalories: {
-    fontSize: 24,
-    fontWeight: '800',
-    lineHeight: 28
-  },
-  ringLabel: {
-    fontSize: 9,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginTop: 1
-  },
-  calBreakdown: {
-    flex: 1,
-    gap: 12,
-    minWidth: 140
-  },
-  calRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10
-  },
-  calDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4
-  },
-  calLabel: {
-    fontSize: 11,
-    fontWeight: '500'
-  },
-  calValue: {
-    fontSize: 15,
-    fontWeight: '700',
-    marginTop: 1
-  },
-  sectionHeader: {
-    marginTop: Spacing.two
-  },
-  sectionTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    letterSpacing: -0.3
-  },
-  sectionSubtitle: {
-    fontSize: 12,
-    fontWeight: '500',
-    marginTop: 2
-  },
-  macrosRow: {
-    flexDirection: 'row',
-    gap: 8
-  },
-  macroCard: {
-    flex: 1,
-    borderRadius: 16,
-    padding: Spacing.two + 2,
+    backgroundColor: 'rgba(52,211,153,0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.03)'
+    borderColor: 'rgba(52,211,153,0.3)',
   },
-  macroCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6
-  },
-  macroName: {
-    fontSize: 12,
-    fontWeight: '600'
-  },
-  macroValText: {
-    fontSize: 12,
-    fontWeight: '700'
-  },
-  progressBarBg: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-    marginBottom: 6
-  },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: 3
-  },
-  macroTargetText: {
-    fontSize: 9,
-    fontWeight: '600'
-  },
-  widgetsContainer: {
-    flexDirection: 'row',
-    gap: 12
-  },
-  widgetCard: {
+
+  macrosRow: { flexDirection: 'row', gap: 10 },
+  macroCard: { flex: 1, alignItems: 'center', gap: 6 },
+  macroPct: { fontWeight: '800' },
+  macroName: { color: Palette.textSecondary, fontWeight: '700', marginTop: 4 },
+  macroValue: { color: Palette.text, fontWeight: '800' },
+
+  widgetsRow: { gap: 12 },
+  widget: { flex: 1, gap: 12 },
+  widgetHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  widgetTitle: { color: Palette.text, fontWeight: '800' },
+  widgetValue: { color: Palette.text, fontWeight: '800', letterSpacing: -0.6 },
+  widgetUnit: { color: Palette.textSecondary, fontWeight: '600', letterSpacing: 0 },
+  glassesRow: { flexDirection: 'row', gap: 5 },
+  glass: {
     flex: 1,
-    borderRadius: 20,
-    padding: Spacing.three,
-    justifyContent: 'space-between',
-    minHeight: 180
+    height: 26,
+    borderRadius: 7,
+    borderWidth: 1.5,
+    borderColor: 'rgba(34,211,238,0.35)',
+    backgroundColor: 'rgba(34,211,238,0.06)',
   },
-  widgetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6
-  },
-  widgetTitleText: {
-    fontSize: 13,
-    fontWeight: '700'
-  },
-  widgetSecondary: {
-    fontSize: 9,
-    fontWeight: '600',
-    marginTop: 1
-  },
-  widgetValBig: {
-    fontSize: 22,
-    fontWeight: '800',
-    marginVertical: Spacing.two
-  },
-  waterCapsulesRow: {
-    flexDirection: 'row',
-    gap: 3,
-    justifyContent: 'space-between',
-    width: '100%',
-    marginBottom: Spacing.three
-  },
-  waterGlassCap: {
-    width: 10,
-    height: 20,
-    borderWidth: 1,
-    borderRadius: 3
-  },
-  widgetBtn: {
-    backgroundColor: '#0a84ff',
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: Spacing.two,
-    borderRadius: 10,
-    gap: 4,
-    marginTop: 4
-  },
-  widgetBtnText: {
-    color: '#ffffff',
-    fontSize: 11,
-    fontWeight: '700'
-  },
-  cardioIndicatorContainer: {
-    alignItems: 'center',
-    marginVertical: Spacing.one,
-    gap: 4
-  },
-  cardioIndicatorSub: {
-    fontSize: 9,
-    fontWeight: '500'
-  },
-  presetsRow: {
-    marginHorizontal: -Spacing.four,
-    paddingHorizontal: Spacing.four
-  },
+  cardioRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 26 },
+
   presetCard: {
-    width: 160,
-    borderRadius: 16,
-    marginRight: 10,
+    borderRadius: Radius.lg,
     overflow: 'hidden',
+    backgroundColor: Palette.bgElevated,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.03)'
+    borderColor: Palette.border,
+    justifyContent: 'flex-end',
   },
-  presetCardImg: {
-    width: '100%',
-    height: 90
+  presetBadge: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    backgroundColor: 'rgba(9,13,22,0.82)',
+    borderWidth: 1,
+    borderColor: 'rgba(16,185,129,0.3)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
   },
-  presetCardInfo: {
-    padding: Spacing.two
-  },
-  presetCardTitle: {
-    fontSize: 12,
-    fontWeight: '700'
-  },
-  presetCardCal: {
-    fontSize: 10,
-    fontWeight: '500',
-    marginTop: 2
-  },
-  chartCard: {},
-  chartTitleText: {
-    fontSize: 14,
-    fontWeight: '700'
-  },
-  chartHeaderRow: {
+  presetBadgeText: { color: Palette.emerald, fontSize: 11, fontWeight: '800' },
+  presetInfo: { padding: 12 },
+  presetTitle: { color: '#ffffff', fontWeight: '800' },
+  presetSub: { color: Palette.textSecondary, fontWeight: '600', marginTop: 3 },
+
+  axisRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
+  axisText: { color: Palette.textMuted, fontWeight: '600', textAlign: 'center', flex: 1 },
+  legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
+  legendLine: { width: 18, height: 3, borderRadius: 2 },
+  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+
+  linkPill: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: Spacing.two,
-    marginBottom: Spacing.three
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
+    backgroundColor: 'rgba(52,211,153,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(52,211,153,0.3)',
   },
-  chartAverageVal: {
-    fontSize: 22,
-    fontWeight: '800'
-  },
-  chartAverageSub: {
-    fontSize: 10,
-    fontWeight: '600'
-  },
-  svgContainer: {
-    height: 120,
-    alignItems: 'center'
-  },
-  chartAxisRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 6,
-    marginTop: Spacing.two
-  },
-  axisText: {
-    fontSize: 10,
-    fontWeight: '600',
-    width: 40,
-    textAlign: 'center'
-  },
-  emptyTimeline: {
-    borderRadius: 20,
-    padding: Spacing.five,
+  linkPillText: { color: Palette.emerald, fontWeight: '800', fontSize: 12 },
+  emptyCard: { alignItems: 'center', gap: 6, paddingVertical: 32 },
+  mealRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  mealTitle: { color: Palette.text, fontWeight: '800' },
+  mealCals: { color: Palette.emerald, fontWeight: '800' },
+  macroChips: { flexDirection: 'row', gap: 6, marginTop: 7, flexWrap: 'wrap' },
+  chip: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: Radius.pill, borderWidth: 1 },
+  chipText: { fontSize: 10, fontWeight: '800' },
+  trashBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    minHeight: 150
+    backgroundColor: 'rgba(248,113,113,0.12)',
   },
-  emptyTextTitle: {
-    fontSize: 15,
+
+  profileName: { color: Palette.text, fontWeight: '800', marginTop: 12 },
+  profileStats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'stretch',
+    marginTop: 18,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: Palette.border,
+  },
+  profileDivider: { width: 1, height: 28, backgroundColor: Palette.border },
+  dietPill: { borderRadius: Radius.md },
+  dietPillIdle: { backgroundColor: Palette.card, borderWidth: 1, borderColor: Palette.border },
+  dietInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13 },
+  dietText: { fontWeight: '800' },
+
+  inputLabel: { color: Palette.textSecondary, fontWeight: '700' },
+  input: {
+    color: Palette.text,
     fontWeight: '700',
-    marginTop: 4
-  },
-  emptyTextSub: {
-    fontSize: 11,
-    fontWeight: '500',
-    textAlign: 'center',
-    lineHeight: 16
-  },
-  timelineContainer: {
-    gap: 8
-  },
-  timelineItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 16,
-    padding: Spacing.three,
-    gap: Spacing.two
-  },
-  timelineIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-  timelineInfo: {
-    flex: 1
-  },
-  timelineTitle: {
-    fontSize: 13,
-    fontWeight: '700'
-  },
-  timelineSubText: {
-    fontSize: 10,
-    fontWeight: '500',
-    marginTop: 2
-  },
-  timelineActionRow: {
-    alignItems: 'flex-end',
-    gap: 4
-  },
-  timelineCals: {
-    fontSize: 13,
-    fontWeight: '700'
-  },
-  timelineTrashBtn: {
-    padding: 2
-  },
-  clearBtn: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
     borderWidth: 1.5,
-    borderRadius: 14,
-    paddingVertical: Spacing.three,
-    gap: 6,
-    marginTop: Spacing.two
+    borderRadius: Radius.sm + 2,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    backgroundColor: 'rgba(255,255,255,0.03)',
   },
-  clearBtnText: {
-    color: '#ff453a',
-    fontSize: 13,
-    fontWeight: '700'
-  },
-  profileCard: {
+  inputWrap: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 8
-  },
-  profileAvatarBox: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#0a84ff',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#0a84ff',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 4
-  },
-  avatarText: {
-    color: '#ffffff',
-    fontSize: 28,
-    fontWeight: '800'
-  },
-  profileNameDisplay: {
-    fontSize: 20,
-    fontWeight: '800'
-  },
-  profileSubDisplay: {
-    fontSize: 11,
-    fontWeight: '600'
-  },
-  formContainer: {
-    borderRadius: 20,
-    padding: Spacing.three,
-    gap: Spacing.three
-  },
-  formRow: {
-    gap: 6
-  },
-  formLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    opacity: 0.9
-  },
-  formInput: {
+    gap: 10,
     borderWidth: 1.5,
-    borderRadius: 12,
-    paddingVertical: Spacing.two + 2,
-    paddingHorizontal: Spacing.three,
-    fontSize: 14,
-    fontWeight: '600'
+    borderColor: Palette.border,
+    borderRadius: Radius.md - 2,
+    paddingHorizontal: 14,
+    backgroundColor: 'rgba(255,255,255,0.03)',
   },
-  dietPillsContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 2
-  },
-  dietPill: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: 10
-  },
-  dietPillText: {
-    fontSize: 12,
-    fontWeight: '600'
-  },
-  saveBtn: {
-    backgroundColor: '#30d158',
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: Spacing.three,
-    borderRadius: 14,
-    gap: 6,
-    marginTop: Spacing.two,
-    shadowColor: '#30d158',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 4
-  },
-  saveBtnText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '700'
-  }
+  inputBare: { flex: 1, color: Palette.text, fontWeight: '700', paddingVertical: 12 },
+  statusText: { fontSize: 11, fontWeight: '800' },
+  savedText: { fontSize: 11, fontWeight: '800', color: Palette.emerald },
 });

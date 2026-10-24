@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect, createContext, useContext } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export interface MealLog {
@@ -56,7 +56,7 @@ const DEFAULT_STATE: AppState = {
   lastLoggedDate: null
 };
 
-export function useAppState() {
+function useAppStateStore() {
   const [state, setState] = useState<AppState>(DEFAULT_STATE);
   const [loading, setLoading] = useState(true);
 
@@ -243,4 +243,22 @@ export function useAppState() {
     updateProfile,
     resetDailyLogs
   };
+}
+
+type AppStateStore = ReturnType<typeof useAppStateStore>;
+
+const AppStateContext = createContext<AppStateStore | null>(null);
+
+/** Wrap the app once so every tab shares the same state instance. */
+export function AppStateProvider({ children }: { children: React.ReactNode }) {
+  const store = useAppStateStore();
+  return React.createElement(AppStateContext.Provider, { value: store }, children);
+}
+
+export function useAppState(): AppStateStore {
+  const ctx = useContext(AppStateContext);
+  if (!ctx) {
+    throw new Error('useAppState must be used inside <AppStateProvider>');
+  }
+  return ctx;
 }
