@@ -28,6 +28,9 @@ export default function AppTabs() {
           <TabTrigger name="explore" href="/explore" asChild>
             <TabButton icon="scan-outline">Scanner</TabButton>
           </TabTrigger>
+          <TabTrigger name="history" href="/history" asChild>
+            <TabButton icon="time-outline">History</TabButton>
+          </TabTrigger>
         </CustomTabList>
       </TabList>
     </Tabs>
@@ -43,9 +46,9 @@ export function TabButton({ children, isFocused, icon, ...props }: TabButtonProp
   const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
 
   // Modernized icon mapping
-  const activeIcon = icon === 'home-outline' 
-    ? (isFocused ? 'home' : 'home-outline') 
-    : (isFocused ? 'scan' : 'scan-outline');
+  const activeIcon = icon
+    ? (isFocused ? icon.replace('-outline', '') : icon)
+    : undefined;
 
   return (
     <Pressable {...props} style={({ pressed }) => pressed && styles.pressed}>

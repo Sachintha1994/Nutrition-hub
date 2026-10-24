@@ -52,6 +52,9 @@ declare module 'react-native-reanimated' {
   }
   
   export const FadeIn: any;
+  export const FadeInUp: any;
+  export const FadeInDown: any;
+  export const ZoomIn: any;
   
   const Animated: {
     View: any;

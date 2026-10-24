@@ -23,6 +23,7 @@ import AnimatedView from 'react-native-reanimated';
 import { FadeIn, FadeInUp, ZoomIn } from 'react-native-reanimated';
 
 import { NutritionService, NutritionItem } from '@/services/nutritionApi';
+import { useAppState } from '@/hooks/useAppState';
 import { Colors, Spacing, BottomTabInset, MaxContentWidth } from '@/constants/theme';
 import { useColorScheme } from 'react-native';
 
@@ -154,6 +155,12 @@ export default function ScanScreen() {
   // Multi-ingredient portion & custom lists
   const [ingredientPortions, setIngredientPortions] = useState<number[]>([]);
   const [activeComponents, setActiveComponents] = useState<typeof FOOD_PRESETS[0]['components']>([]);
+
+  // Search & custom meal state
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isCustomMeal, setIsCustomMeal] = useState(false);
+  const [customMealName, setCustomMealName] = useState('');
 
   // New real-world search logic
   const handleSearchDatabase = async () => {
@@ -1299,7 +1306,7 @@ const styles = StyleSheet.create({
     fontWeight: '800'
   },
   cameraCaptureOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     justifyContent: 'flex-end',
     alignItems: 'center',
     paddingBottom: 16,

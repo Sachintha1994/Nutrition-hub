@@ -23,7 +23,7 @@ export default function HistoryScreen() {
 
   // Generate last 30 days for the consistency grid
   const generateCalendarDays = () => {
-    const days = [];
+    const days: { date: string; dayNum: number; month: string; isCompleted: boolean }[] = [];
     for (let i = 29; i >= 0; i--) {
       const date = new Date();
       date.setDate(date.getDate() - i);

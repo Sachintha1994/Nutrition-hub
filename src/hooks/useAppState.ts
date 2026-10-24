@@ -79,7 +79,9 @@ export function useAppState() {
             logs: parsed.logs || [],
             waterLogged: parsed.waterLogged ?? 0,
             activeBurn: parsed.activeBurn ?? 0,
-            weeklyHistory: parsed.weeklyHistory && parsed.weeklyHistory.length > 0 ? parsed.weeklyHistory : [...HISTORIC_BASE]
+            weeklyHistory: parsed.weeklyHistory && parsed.weeklyHistory.length > 0 ? parsed.weeklyHistory : [...HISTORIC_BASE],
+            streak: parsed.streak ?? 0,
+            lastLoggedDate: parsed.lastLoggedDate ?? null
           });
         }
       } catch (e) {
