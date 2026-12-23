@@ -2,22 +2,39 @@ import React from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Palette } from '@/constants/theme';
+import { IconButton } from '@/components/ui/kit';
+import { Txt } from '@/components/ui/text';
+import { Palette, Radius } from '@/constants/theme';
 
 interface BottomSheetProps {
+  title: string;
+  /** A line under the title. */
+  note?: string;
   onClose: () => void;
   children: React.ReactNode;
 }
 
 /** A sheet over the whole screen, tab bar included. Android's back button closes it. */
-export function BottomSheet({ onClose, children }: BottomSheetProps) {
+export function BottomSheet({ title, note, onClose, children }: BottomSheetProps) {
   const insets = useSafeAreaInsets();
   return (
     <Modal transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
-          <View style={styles.handle} />
+          <View style={styles.header}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Txt variant="heading" accessibilityRole="header">
+                {title}
+              </Txt>
+              {note ? (
+                <Txt variant="small" color={Palette.inkMuted}>
+                  {note}
+                </Txt>
+              ) : null}
+            </View>
+            <IconButton icon="close" label="Close" onPress={onClose} />
+          </View>
           <ScrollView
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
@@ -31,37 +48,17 @@ export function BottomSheet({ onClose, children }: BottomSheetProps) {
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-  },
+  root: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(10, 40, 28, 0.55)' },
   sheet: {
-    maxHeight: '88%',
+    maxHeight: '90%',
     width: '100%',
-    maxWidth: 720,
+    maxWidth: 640,
     alignSelf: 'center',
-    backgroundColor: Palette.sheet,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderTopWidth: 1,
-    borderColor: Palette.borderStrong,
-    paddingHorizontal: 20,
-    paddingTop: 12,
+    backgroundColor: Palette.paper,
+    borderTopLeftRadius: Radius.lg,
+    borderTopRightRadius: Radius.lg,
+    paddingTop: 20,
   },
-  handle: {
-    width: 44,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
-    alignSelf: 'center',
-    marginBottom: 14,
-  },
-  content: {
-    gap: 16,
-    paddingBottom: 8,
-  },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 20, paddingBottom: 16 },
+  content: { gap: 20, paddingHorizontal: 20, paddingBottom: 8 },
 });

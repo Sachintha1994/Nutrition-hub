@@ -1,419 +1,207 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  Pressable,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { BandColumn, Bar, formatNumber, Screen, Section } from '@/components/ui/kit';
+import { Txt } from '@/components/ui/text';
+import { Palette, Radius } from '@/constants/theme';
 import { useAppState } from '@/hooks/useAppState';
 import type { CalendarDay } from '@/lib/dailyLog';
-import { useResponsive } from '@/hooks/use-responsive';
-import { Palette, Gradients, Radius, BottomTabInset } from '@/constants/theme';
-import {
-  ScreenBackground,
-  ScreenHeader,
-  GlassCard,
-  GradientView,
-  IconBadge,
-  SectionHeader,
-} from '@/components/ui/kit';
+
+const MILESTONES = [7, 14, 30, 60, 100, 200, 365, 500, 1000];
+const CHART_HEIGHT = 150;
 
 const dayStatus = (day: CalendarDay) =>
   day.isCompleted
-    ? `Goal met · ${day.calories} kcal recorded`
+    ? `On track, ${formatNumber(day.calories)} kcal`
     : day.hasMeals
-      ? `Below goal · ${day.calories} kcal recorded`
+      ? `Below goal, ${formatNumber(day.calories)} kcal`
       : 'No meals logged';
 
-const MILESTONES = [7, 14, 30, 60, 100, 200, 365, 500, 1000];
+const weekday = (day: CalendarDay, style: 'short' | 'narrow') =>
+  day.date.toLocaleDateString('en-US', { weekday: style });
+
+const longDate = (day: CalendarDay) =>
+  day.date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
 export default function HistoryScreen() {
   const { state } = useAppState();
-  const r = useResponsive();
-  const { fs, sz, isTablet, isSmall, gutter, maxWidth, colWidth } = r;
+  const { calendar, streak, trackedDays, userProfile } = state;
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
-  // Selected day for interactive tooltip
-  const [selectedDayIndex, setSelectedDayIndex] = useState<number | null>(null);
-
-  const calendarDays = state.calendar;
-  const selectedDay = selectedDayIndex !== null ? calendarDays[selectedDayIndex] : null;
-
-  const completedCount = calendarDays.filter(d => d.isCompleted).length;
-  const consistencyRate = Math.round((completedCount / state.trackedDays) * 100);
-
-  const milestone = MILESTONES.find((days) => days > state.streak) ?? state.streak;
-
-  const streakBadgeSize = sz(isTablet ? 84 : 68);
+  // Today is selected until another day is tapped.
+  const selected = calendar.find((day) => day.key === selectedKey) ?? calendar[calendar.length - 1];
+  const week = calendar.slice(-7);
+  // Average over the days with meals, so days before the first use don't pull it down.
+  const loggedDays = week.filter((day) => day.hasMeals).length;
+  const average = week.reduce((sum, day) => sum + day.calories, 0) / Math.max(1, loggedDays);
+  const highest = Math.max(...week.map((day) => day.calories));
+  const onTrack = calendar.filter((day) => day.isCompleted).length;
+  const milestone = MILESTONES.find((days) => days > streak) ?? streak;
 
   return (
-    <View style={styles.root}>
-      <ScreenBackground accentA={Palette.violet} accentB={Palette.emerald} />
-      <SafeAreaView style={{ flex: 1 }} edges={['top', 'left', 'right']}>
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingHorizontal: gutter, maxWidth, paddingBottom: BottomTabInset + 40 }
-          ]}
-        >
-          <ScreenHeader
-            eyebrow="Tracking Consistency"
-            title="Health History"
-            icon="calendar"
-            iconColors={Gradients.violet}
-          />
-
-          {/* Streak Hero Card */}
-          <Animated.View entering={FadeInDown.duration(500)}>
-            <GlassCard tint={Gradients.fire} tintOpacity={0.16} style={styles.streakCard}>
-              <View style={styles.streakRow}>
-                <GradientView
-                  colors={Gradients.fire}
-                  style={[styles.flameBadge, { width: streakBadgeSize, height: streakBadgeSize, borderRadius: streakBadgeSize / 2 }]}
-                >
-                  <Ionicons name="flame" size={streakBadgeSize * 0.52} color="#ffffff" />
-                </GradientView>
-
-                <View style={{ flex: 1 }}>
-                  <View style={styles.streakBadgeRow}>
-                    <Text style={[styles.streakNumber, { fontSize: fs(32) }]}>
-                      {state.streak}
-                    </Text>
-                    <Text style={[styles.streakUnit, { fontSize: fs(18) }]}>
-                      {state.streak === 1 ? 'Day' : 'Days'} Streak!
-                    </Text>
-                  </View>
-                  <Text style={[styles.streakSub, { fontSize: fs(13) }]}>
-                    {state.streak > 0
-                      ? "Outstanding discipline! You're building lasting healthy habits."
-                      : "Log today's meals to kickstart your daily consistency streak!"}
-                  </Text>
-                </View>
-              </View>
-
-              {/* Progress Bar inside Streak Card */}
-              <View style={styles.streakMilestone}>
-                <View style={styles.milestoneHeader}>
-                  <Text style={[styles.milestoneLabel, { fontSize: fs(11) }]}>Next Milestone: {milestone} Days</Text>
-                  <Text style={[styles.milestoneValue, { fontSize: fs(11) }]}>{state.streak}/{milestone}</Text>
-                </View>
-                <View style={styles.progressTrack}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      { width: `${(state.streak / milestone) * 100}%` }
-                    ]}
-                  />
-                </View>
-              </View>
-            </GlassCard>
-          </Animated.View>
-
-          {/* Consistency Grid Section */}
-          <SectionHeader
-            title="Consistency Matrix"
-            subtitle="Activity logs over the last 5 weeks"
-            right={
-              <View style={styles.rateBadge}>
-                <Text style={styles.rateBadgeText}>{consistencyRate}% Success</Text>
-              </View>
-            }
-          />
-
-          <Animated.View entering={FadeInDown.delay(150).duration(500)}>
-            <GlassCard>
-              <View style={styles.grid}>
-                {calendarDays.map((day, idx) => {
-                  const isSelected = selectedDayIndex === idx;
-                  return (
-                    <Pressable
-                      key={idx}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${day.date.toDateString()}, ${dayStatus(day)}`}
-                      onPress={() => setSelectedDayIndex(isSelected ? null : idx)}
-                      style={styles.dayWrapper}
-                    >
-                      <View
-                        style={[
-                          styles.daySquare,
-                          {
-                            backgroundColor: day.isCompleted ? Palette.emerald : 'rgba(255, 255, 255, 0.08)',
-                            borderColor: isSelected ? '#ffffff' : (day.isCompleted ? Palette.emerald : 'transparent'),
-                            borderWidth: isSelected ? 2 : 1,
-                            transform: [{ scale: isSelected ? 1.15 : 1 }]
-                          }
-                        ]}
-                      />
-                      <Text maxFontSizeMultiplier={1.3} style={[styles.dayNumber, { fontSize: fs(9) }]}>{day.date.getDate()}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {/* Interactive Tooltip if day tapped */}
-              {selectedDay && (
-                <View style={styles.tooltipContainer}>
-                  <View style={styles.tooltipArrow} />
-                  <View style={styles.tooltipContent}>
-                    <Ionicons
-                      name={selectedDay.isCompleted ? 'checkmark-circle' : 'close-circle'}
-                      size={18}
-                      color={selectedDay.isCompleted ? Palette.emerald : Palette.red}
-                    />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.tooltipDate}>{selectedDay.date.toDateString()}</Text>
-                      <Text style={styles.tooltipSub}>
-                        {dayStatus(selectedDay)}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-              )}
-
-              {/* Grid Legend */}
-              <View style={styles.gridLegend}>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, { backgroundColor: 'rgba(255, 255, 255, 0.08)' }]} />
-                  <Text style={[styles.legendText, { fontSize: fs(11) }]}>Missed / Resting</Text>
-                </View>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, { backgroundColor: Palette.emerald }]} />
-                  <Text style={[styles.legendText, { fontSize: fs(11) }]}>Target Achieved</Text>
-                </View>
-              </View>
-            </GlassCard>
-          </Animated.View>
-
-          {/* Overall Health Metrics Summary */}
-          <SectionHeader
-            title="Lifetime Metrics"
-            subtitle="Aggregated progress milestones"
-          />
-
-          <View style={[styles.statsGrid, { flexDirection: isSmall ? 'column' : 'row' }]}>
-            <GlassCard style={{ flex: 1, gap: 8 }} tint={Gradients.cool} tintOpacity={0.12}>
-              <IconBadge icon="trophy" color={Palette.blue} size={36} />
-              <Text style={[styles.metricVal, { fontSize: fs(24) }]}>
-                {completedCount}
-                <Text style={[styles.metricUnit, { fontSize: fs(12) }]}> / {state.trackedDays} {state.trackedDays === 1 ? 'day' : 'days'}</Text>
-              </Text>
-              <Text style={[styles.metricLabel, { fontSize: fs(12) }]}>Days on Track</Text>
-            </GlassCard>
-
-            <GlassCard style={{ flex: 1, gap: 8 }} tint={Gradients.ocean} tintOpacity={0.12}>
-              <IconBadge icon="water" color={Palette.cyan} size={36} />
-              <Text style={[styles.metricVal, { fontSize: fs(24) }]}>
-                {state.waterLogged}
-                <Text style={[styles.metricUnit, { fontSize: fs(12) }]}> ml</Text>
-              </Text>
-              <Text style={[styles.metricLabel, { fontSize: fs(12) }]}>Water Intake Today</Text>
-            </GlassCard>
-
-            <GlassCard style={{ flex: 1, gap: 8 }} tint={Gradients.primary} tintOpacity={0.12}>
-              <IconBadge icon="flame" color={Palette.emerald} size={36} />
-              <Text style={[styles.metricVal, { fontSize: fs(24) }]}>
-                {state.activeBurn}
-                <Text style={[styles.metricUnit, { fontSize: fs(12) }]}> kcal</Text>
-              </Text>
-              <Text style={[styles.metricLabel, { fontSize: fs(12) }]}>Active Cardio Burn</Text>
-            </GlassCard>
+    <Screen
+      title="History"
+      band={
+        <BandColumn style={{ gap: 16 }}>
+          <Txt color={Palette.onBandMuted}>Calories in the last 7 days</Txt>
+          <WeekChart week={week} goal={userProfile.goalCalories} />
+          <View style={styles.figures}>
+            <Figure label="Daily average" value={average} />
+            <Figure label="Highest day" value={highest} />
+            <Figure label="Goal line" value={userProfile.goalCalories} />
           </View>
-        </ScrollView>
-      </SafeAreaView>
+        </BandColumn>
+      }>
+      <View style={styles.streak}>
+        <View style={styles.streakTop}>
+          <Txt variant="heading">{streak > 0 ? `${streak}-day streak` : 'No streak yet'}</Txt>
+          <Txt variant="strong">Next: {milestone} days</Txt>
+        </View>
+        <Bar progress={streak / Math.max(1, milestone)} color={Palette.turmeric} track="#FFFFFF" />
+        {streak === 0 && <Txt>Log a meal today to start one.</Txt>}
+      </View>
+
+      <Section
+        title="Last 5 weeks"
+        note={`On track ${onTrack} of ${trackedDays} ${trackedDays === 1 ? 'day' : 'days'}`}>
+        <View style={styles.calendar}>
+          {calendar.slice(0, 7).map((day) => (
+            <Txt key={day.key} variant="small" color={Palette.inkMuted} style={styles.weekday}>
+              {weekday(day, 'narrow')}
+            </Txt>
+          ))}
+          {calendar.map((day) => (
+            <Pressable
+              key={day.key}
+              accessibilityRole="button"
+              accessibilityState={{ selected: day.key === selected.key }}
+              accessibilityLabel={`${longDate(day)}, ${dayStatus(day)}`}
+              style={styles.dayCell}
+              onPress={() => setSelectedKey(day.key)}>
+              <View
+                style={[
+                  styles.day,
+                  day.hasMeals && { backgroundColor: '#CFE8D7' },
+                  day.isCompleted && { backgroundColor: Palette.leaf },
+                  day.key === selected.key && styles.daySelected,
+                ]}>
+                <Txt variant="small" maxFontSizeMultiplier={1.2} color={day.isCompleted ? '#FFFFFF' : Palette.ink}>
+                  {day.date.getDate()}
+                </Txt>
+              </View>
+            </Pressable>
+          ))}
+        </View>
+        <View style={styles.selected} accessibilityLiveRegion="polite">
+          <Txt variant="strong">{longDate(selected)}</Txt>
+          <Txt>{dayStatus(selected)}</Txt>
+        </View>
+        <View style={styles.legend}>
+          <Legend color={Palette.leaf} label="On track" />
+          <Legend color="#CFE8D7" label="Below goal" />
+          <Legend color={Palette.mist} label="No meals" />
+        </View>
+      </Section>
+    </Screen>
+  );
+}
+
+/** Seven bars against the goal line. Turmeric means the day was on track. */
+function WeekChart({ week, goal }: { week: CalendarDay[]; goal: number }) {
+  const max = Math.max(goal * 1.15, ...week.map((day) => day.calories));
+  return (
+    <View>
+      <View style={{ height: CHART_HEIGHT }}>
+        <View style={[styles.goalLine, { bottom: (goal / max) * CHART_HEIGHT }]} />
+
+        <View style={styles.bars}>
+          {week.map((day) => (
+            <View key={day.key} accessible accessibilityLabel={`${longDate(day)}, ${dayStatus(day)}`} style={styles.barCell}>
+              <View
+                style={{
+                  width: '100%',
+                  maxWidth: 44,
+                  height: Math.max(4, (day.calories / max) * CHART_HEIGHT),
+                  borderTopLeftRadius: 8,
+                  borderTopRightRadius: 8,
+                  backgroundColor: day.isCompleted ? Palette.turmeric : day.hasMeals ? Palette.leafLight : '#2A6650',
+                }}
+              />
+            </View>
+          ))}
+        </View>
+      </View>
+      <View style={styles.axis}>
+        {week.map((day, i) => (
+          <Txt
+            key={day.key}
+            variant="small"
+            maxFontSizeMultiplier={1.1}
+            numberOfLines={1}
+            color={i === week.length - 1 ? Palette.onBand : Palette.onBandMuted}
+            style={{ flex: 1, textAlign: 'center' }}>
+            {i === week.length - 1 ? 'Today' : weekday(day, 'short')}
+          </Txt>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function Figure({ label, value }: { label: string; value: number }) {
+  return (
+    <View style={{ flex: 1 }}>
+      <Txt variant="small" color={Palette.onBandMuted}>
+        {label}
+      </Txt>
+      <Txt variant="figure" color={Palette.onBand}>
+        {formatNumber(value)}
+      </Txt>
+    </View>
+  );
+}
+
+function Legend({ color, label }: { color: string; label: string }) {
+  return (
+    <View style={styles.legendItem}>
+      <View style={[styles.legendDot, { backgroundColor: color }]} />
+      <Txt variant="small" color={Palette.inkMuted}>
+        {label}
+      </Txt>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: Palette.bg
-  },
-  scrollContent: {
-    width: '100%',
-    alignSelf: 'center',
-    gap: 16
-  },
-  streakCard: {
-    gap: 16
-  },
-  streakRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16
-  },
-  flameBadge: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#FB923C',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 4
-  },
-  streakBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 6
-  },
-  streakNumber: {
-    color: '#ffffff',
-    fontWeight: '900',
-    letterSpacing: -0.5
-  },
-  streakUnit: {
-    color: Palette.text,
-    fontWeight: '800'
-  },
-  streakSub: {
-    color: Palette.textSecondary,
-    fontWeight: '500',
-    marginTop: 4,
-    lineHeight: 18
-  },
-  streakMilestone: {
-    marginTop: 4,
-    gap: 6,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)'
-  },
-  milestoneHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center'
-  },
-  milestoneLabel: {
-    color: Palette.textSecondary,
-    fontWeight: '700'
-  },
-  milestoneValue: {
-    color: Palette.orange,
-    fontWeight: '800'
-  },
-  progressTrack: {
-    height: 6,
-    borderRadius: Radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    overflow: 'hidden'
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: Palette.orange,
-    borderRadius: Radius.pill
-  },
-  rateBadge: {
-    backgroundColor: 'rgba(52, 211, 153, 0.15)',
-    borderColor: 'rgba(52, 211, 153, 0.3)',
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radius.pill
-  },
-  rateBadgeText: {
-    color: Palette.emerald,
-    fontSize: 12,
-    fontWeight: '800'
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    rowGap: 10
-  },
-  dayWrapper: {
-    alignItems: 'center',
-    // Seven to a row, so each row is one week.
-    width: '14.28%',
-    gap: 4
-  },
-  daySquare: {
-    width: 24,
-    height: 24,
-    borderRadius: 6
-  },
-  dayNumber: {
-    color: Palette.textSecondary,
-    fontWeight: '600'
-  },
-  tooltipContainer: {
-    marginTop: 14,
-    backgroundColor: Palette.bgElevated,
-    borderColor: Palette.borderStrong,
-    borderWidth: 1,
-    borderRadius: Radius.md,
-    padding: 12
-  },
-  tooltipArrow: {
+  figures: { flexDirection: 'row', gap: 16 },
+  bars: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  barCell: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'flex-end' },
+  axis: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  goalLine: {
     position: 'absolute',
-    top: -6,
-    left: '50%',
-    marginLeft: -6,
-    width: 12,
-    height: 12,
-    backgroundColor: Palette.bgElevated,
-    borderLeftWidth: 1,
-    borderTopWidth: 1,
-    borderColor: Palette.borderStrong,
-    transform: [{ rotate: '45deg' }]
+    left: 0,
+    right: 0,
+    borderTopWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: Palette.onBandMuted,
   },
-  tooltipContent: {
-    flexDirection: 'row',
+  streak: { gap: 12, padding: 18, borderRadius: Radius.lg, backgroundColor: Palette.turmericSoft },
+  streakTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
+  calendar: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 6, maxWidth: 480 },
+  // Seven to a row, so each row is one week.
+  weekday: { width: '14.28%', textAlign: 'center' },
+  dayCell: { width: '14.28%', alignItems: 'center', paddingVertical: 2 },
+  day: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
-    gap: 10
-  },
-  tooltipDate: {
-    color: Palette.text,
-    fontSize: 13,
-    fontWeight: '700'
-  },
-  tooltipSub: {
-    color: Palette.textSecondary,
-    fontSize: 11,
-    fontWeight: '500',
-    marginTop: 1
-  },
-  gridLegend: {
-    flexDirection: 'row',
     justifyContent: 'center',
-    gap: 24,
-    marginTop: 16,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)'
+    backgroundColor: Palette.mist,
   },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8
-  },
-  legendDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 3
-  },
-  legendText: {
-    color: Palette.textSecondary,
-    fontWeight: '600'
-  },
-  statsGrid: {
-    gap: 12
-  },
-  metricVal: {
-    color: Palette.text,
-    fontWeight: '900',
-    letterSpacing: -0.5
-  },
-  metricUnit: {
-    color: Palette.textSecondary,
-    fontWeight: '600'
-  },
-  metricLabel: {
-    color: Palette.textSecondary,
-    fontWeight: '600'
-  }
+  daySelected: { borderWidth: 3, borderColor: Palette.ink },
+  selected: { padding: 14, borderRadius: Radius.md, backgroundColor: Palette.mist },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendDot: { width: 14, height: 14, borderRadius: 7 },
 });

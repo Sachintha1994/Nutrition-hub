@@ -11,11 +11,13 @@ Do this on one iPhone and one Android phone with every build that goes to the st
 
 ## Each day
 - [ ] All four tabs open, and the tab bar does not cover the last item on a screen
-- [ ] Search "banana", log 150 g, and see it on the Hub
+- [ ] Search "banana", log 150 g, and see it on Today
 - [ ] Create a food and log it
 - [ ] Add water, then close the app fully and open it: everything is still there
 - [ ] Turn on airplane mode: everything still works
 - [ ] Leave the app open past midnight, or open it the next morning: the day starts at 0 and yesterday is in History
+- [ ] Tap + next to Dinner, log a food, and see it under Dinner
+- [ ] Tap the goal on Today, change the calories, and save
 
 ## Phone settings
 - [ ] Largest text size: numbers and buttons are still readable

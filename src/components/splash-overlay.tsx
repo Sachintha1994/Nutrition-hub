@@ -25,5 +25,5 @@ export function SplashOverlay() {
 }
 
 const styles = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: Palette.bg, zIndex: 1000 },
+  overlay: { ...StyleSheet.absoluteFill, backgroundColor: Palette.band, zIndex: 1000 },
 });

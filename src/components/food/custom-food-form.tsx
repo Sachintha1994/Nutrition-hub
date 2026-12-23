@@ -1,12 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { BottomSheet } from '@/components/food/bottom-sheet';
-import { formStyles } from '@/components/food/styles';
-import { GradientButton } from '@/components/ui/kit';
-import { Palette } from '@/constants/theme';
-import { useResponsive } from '@/hooks/use-responsive';
+import { Button, ErrorText, Field } from '@/components/ui/kit';
 import type { CustomFood } from '@/hooks/useAppState';
 import { parseAmount } from '@/lib/foodSearch';
 
@@ -17,14 +12,13 @@ interface CustomFoodFormProps {
 }
 
 const FIELDS = [
-  { key: 'calories', label: 'Calories (kcal)' },
-  { key: 'protein', label: 'Protein (g)' },
-  { key: 'carbs', label: 'Carbs (g)' },
-  { key: 'fats', label: 'Fats (g)' },
+  { key: 'calories', name: 'Calories', label: 'Calories', unit: 'kcal' },
+  { key: 'protein', name: 'Protein', label: 'Protein, optional', unit: 'g' },
+  { key: 'carbs', name: 'Carbs', label: 'Carbs, optional', unit: 'g' },
+  { key: 'fats', name: 'Fats', label: 'Fats, optional', unit: 'g' },
 ] as const;
 
 export function CustomFoodForm({ initialName, onSave, onClose }: CustomFoodFormProps) {
-  const { fs } = useResponsive();
   const [name, setName] = useState(initialName);
   const [values, setValues] = useState({ calories: '', protein: '', carbs: '', fats: '' });
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +31,7 @@ export function CustomFoodForm({ initialName, onSave, onClose }: CustomFoodFormP
     }
     const wrong = FIELDS.find(({ key }) => values[key].trim() && !/^[\d.,\s]+$/.test(values[key]));
     if (wrong) {
-      setError(`${wrong.label} must be a number.`);
+      setError(`${wrong.name} must be a number.`);
       return;
     }
     onSave({
@@ -50,39 +44,21 @@ export function CustomFoodForm({ initialName, onSave, onClose }: CustomFoodFormP
   };
 
   return (
-    <BottomSheet onClose={onClose}>
-      <View style={formStyles.row}>
-        <Text style={[formStyles.title, { flex: 1, fontSize: fs(22) }]}>New food</Text>
-        <Pressable style={formStyles.closeButton} hitSlop={8} onPress={onClose} accessibilityLabel="Close">
-          <Ionicons name="close" size={20} color={Palette.text} />
-        </Pressable>
-      </View>
-      <Text style={formStyles.hint}>Enter the values for one serving. They are often on the package.</Text>
-
-      <TextInput
-        nativeID="custom-food-name"
-        style={formStyles.input}
-        placeholder="Name"
-        accessibilityLabel="Food name"
-        placeholderTextColor={Palette.textMuted}
-        value={name}
-        onChangeText={setName}
-      />
-      {FIELDS.map(({ key, label }) => (
-        <View key={key} style={{ gap: 6 }}>
-          <Text style={formStyles.hint}>{key === 'calories' ? label : `${label}, optional`}</Text>
-          <TextInput
-            nativeID={`custom-food-${key}`}
-            style={formStyles.input}
-            accessibilityLabel={label}
-            keyboardType="decimal-pad"
-            value={values[key]}
-            onChangeText={(text) => setValues((current) => ({ ...current, [key]: text }))}
-          />
-        </View>
+    <BottomSheet title="New food" note="Enter the values for one serving. They are often on the package." onClose={onClose}>
+      <Field id="custom-food-name" label="Name" value={name} onChangeText={setName} />
+      {FIELDS.map(({ key, label, unit }) => (
+        <Field
+          key={key}
+          id={`custom-food-${key}`}
+          label={label}
+          unit={unit}
+          keyboardType="decimal-pad"
+          value={values[key]}
+          onChangeText={(text) => setValues((current) => ({ ...current, [key]: text }))}
+        />
       ))}
-      {error && <Text style={formStyles.error}>{error}</Text>}
-      <GradientButton id="save-custom-food" label="Save food" icon="checkmark" size="lg" onPress={save} />
+      {error && <ErrorText>{error}</ErrorText>}
+      <Button id="save-custom-food" label="Save food" onPress={save} />
     </BottomSheet>
   );
 }

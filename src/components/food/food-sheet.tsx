@@ -1,14 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BottomSheet } from '@/components/food/bottom-sheet';
-import { formStyles } from '@/components/food/styles';
-import { GradientButton } from '@/components/ui/kit';
+import { Button, Field, formatNumber, IconButton } from '@/components/ui/kit';
+import { Txt } from '@/components/ui/text';
 import type { FoodItem } from '@/constants/foods';
 import { MacroColors, MealTypeStyle, Palette, Radius } from '@/constants/theme';
-import { useResponsive } from '@/hooks/use-responsive';
 import type { CustomFood } from '@/hooks/useAppState';
 import type { MealType } from '@/lib/dailyLog';
 import { parseAmount, scaleNutrition, type Nutrition, type UsdaFood } from '@/lib/foodSearch';
@@ -27,6 +26,8 @@ export interface LoggedFood extends Nutrition {
 
 interface FoodSheetProps {
   selection: Selection;
+  /** The meal the person came to add to; the time of day decides when there is none. */
+  initialMealType?: MealType | null;
   onLog: (food: LoggedFood) => void;
   onClose: () => void;
 }
@@ -41,9 +42,8 @@ const mealTypeNow = (): MealType => {
   return 'snack';
 };
 
-export function FoodSheet({ selection, onLog, onClose }: FoodSheetProps) {
-  const { fs } = useResponsive();
-  const [mealType, setMealType] = useState<MealType>(mealTypeNow);
+export function FoodSheet({ selection, initialMealType, onLog, onClose }: FoodSheetProps) {
+  const [mealType, setMealType] = useState<MealType>(() => initialMealType ?? mealTypeNow());
   // Grams for a USDA food, servings for a saved food.
   const [amount, setAmount] = useState(() =>
     selection.kind === 'usda' ? String(selection.food.servings[0]?.grams ?? 100) : '1'
@@ -91,40 +91,42 @@ export function FoodSheet({ selection, onLog, onClose }: FoodSheetProps) {
     selection.kind === 'usda' ? [...selection.food.servings, { label: '100 g', grams: 100 }] : [];
 
   return (
-    <BottomSheet onClose={onClose}>
-      <View style={[formStyles.row, { alignItems: 'flex-start' }]}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.category}>{category}</Text>
-          <Text style={[formStyles.title, { fontSize: fs(20) }]}>{selection.food.name}</Text>
+    <BottomSheet title={selection.food.name} note={category} onClose={onClose}>
+      <View style={styles.totals}>
+        <View style={{ flex: 1.3 }}>
+          <Txt variant="title">{formatNumber(total.calories)}</Txt>
+          <Txt variant="small" color={Palette.inkMuted}>
+            kcal
+          </Txt>
         </View>
-        <Pressable style={formStyles.closeButton} hitSlop={8} onPress={onClose} accessibilityLabel="Close">
-          <Ionicons name="close" size={20} color={Palette.text} />
-        </Pressable>
-      </View>
-
-      <View style={formStyles.row}>
-        <Total label="Calories" value={`${Math.round(total.calories)}`} color={MacroColors.calories} />
-        <Total label="Protein" value={`${Math.round(total.protein)}g`} color={MacroColors.protein} />
-        <Total label="Carbs" value={`${Math.round(total.carbs)}g`} color={MacroColors.carbs} />
-        <Total label="Fats" value={`${Math.round(total.fats)}g`} color={MacroColors.fats} />
+        <Total label="Protein" grams={total.protein} color={MacroColors.protein} />
+        <Total label="Carbs" grams={total.carbs} color={MacroColors.carbs} />
+        <Total label="Fats" grams={total.fats} color={MacroColors.fats} />
       </View>
 
       {selection.kind === 'meal' ? (
-        <View style={{ gap: 8 }}>
-          <Text style={formStyles.sectionTitle}>What is in it</Text>
-          <Text style={formStyles.hint}>Typical values. Adjust the portions to match your plate.</Text>
+        <View>
+          <Txt variant="strong">What is in it</Txt>
+          <Txt variant="small" color={Palette.inkMuted}>
+            Typical values. Adjust the portions to match your plate.
+          </Txt>
           {parts.map((part, index) => (
             <View key={part.label} style={styles.part}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.partName}>{part.label}</Text>
-                <Text style={formStyles.hint}>{Math.round(part.calories * part.portion)} kcal</Text>
+                <Txt>{part.label}</Txt>
+                <Txt variant="small" color={Palette.inkMuted}>
+                  {Math.round(part.calories * part.portion)} kcal
+                </Txt>
               </View>
-              <PartButton icon="remove" label={`Less ${part.label}`} onPress={() => changePortion(index, -0.1)} />
-              <Text style={styles.portion}>{part.portion.toFixed(1)}x</Text>
-              <PartButton icon="add" label={`More ${part.label}`} onPress={() => changePortion(index, 0.1)} />
-              <PartButton
+              <IconButton icon="remove" label={`Less ${part.label}`} onPress={() => changePortion(index, -0.1)} />
+              <Txt variant="strong" style={styles.portion}>
+                {part.portion.toFixed(1)}x
+              </Txt>
+              <IconButton icon="add" label={`More ${part.label}`} onPress={() => changePortion(index, 0.1)} />
+              <IconButton
                 icon="trash-outline"
-                color={Palette.red}
+                color={Palette.inkMuted}
+                background="transparent"
                 label={`Remove ${part.label}`}
                 onPress={() => setParts((current) => current.filter((_, i) => i !== index))}
               />
@@ -132,41 +134,42 @@ export function FoodSheet({ selection, onLog, onClose }: FoodSheetProps) {
           ))}
         </View>
       ) : (
-        <View style={{ gap: 8 }}>
-          <Text style={formStyles.sectionTitle}>
-            {selection.kind === 'usda' ? 'Amount in grams' : 'Number of servings'}
-          </Text>
-          <TextInput
-            nativeID="food-amount"
-            style={formStyles.input}
+        <View style={{ gap: 10 }}>
+          <Field
+            id="food-amount"
+            label={selection.kind === 'usda' ? 'Amount' : 'Number of servings'}
+            unit={selection.kind === 'usda' ? 'g' : undefined}
             keyboardType="decimal-pad"
             selectTextOnFocus
-            accessibilityLabel={selection.kind === 'usda' ? 'Amount in grams' : 'Number of servings'}
             value={amount}
+            error={canLog ? undefined : 'Enter an amount above 0.'}
             onChangeText={setAmount}
           />
-          {!canLog && <Text style={formStyles.error}>Enter an amount above 0.</Text>}
-          <View style={styles.servings}>
-            {servings.map(({ label, grams }) => {
-              const active = value === grams;
-              return (
-                <Pressable
-                  key={label}
-                  style={[styles.serving, active && styles.servingActive]}
-                  onPress={() => setAmount(String(grams))}>
-                  <Text style={[styles.servingText, active && { color: Palette.cyan }]}>
-                    {label === '100 g' ? label : `${label} (${grams} g)`}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          {servings.length > 0 && (
+            <View style={styles.servings}>
+              {servings.map(({ label, grams }) => {
+                const active = value === grams;
+                return (
+                  <Pressable
+                    key={label}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    style={[styles.serving, active && styles.chosen]}
+                    onPress={() => setAmount(String(grams))}>
+                    <Txt variant="small" color={active ? '#FFFFFF' : Palette.ink}>
+                      {label === '100 g' ? label : `${label} (${grams} g)`}
+                    </Txt>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
         </View>
       )}
 
       <View style={{ gap: 8 }}>
-        <Text style={formStyles.sectionTitle}>Meal</Text>
-        <View style={formStyles.row}>
+        <Txt variant="strong">Add to</Txt>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
           {MEAL_TYPES.map((type) => {
             const meta = MealTypeStyle[type];
             const active = mealType === type;
@@ -175,149 +178,84 @@ export function FoodSheet({ selection, onLog, onClose }: FoodSheetProps) {
                 key={type}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
-                style={[styles.meal, active && { backgroundColor: meta.color, borderColor: meta.color }]}
+                style={[styles.meal, active && styles.chosen]}
                 onPress={() => {
                   Haptics.selectionAsync();
                   setMealType(type);
                 }}>
-                <Ionicons name={meta.icon} size={16} color={active ? '#04121A' : Palette.textSecondary} />
-                <Text style={[styles.mealText, { color: active ? '#04121A' : Palette.text }]} numberOfLines={1}>
+                <Ionicons name={meta.icon} size={20} color={active ? Palette.turmeric : meta.color} />
+                <Txt
+                  variant="small"
+                  color={active ? '#FFFFFF' : Palette.ink}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  maxFontSizeMultiplier={1.2}>
                   {meta.label}
-                </Text>
+                </Txt>
               </Pressable>
             );
           })}
         </View>
       </View>
 
-      <GradientButton
+      <Button
         id="confirm-log-meal"
-        label={`Log ${Math.round(total.calories)} kcal`}
-        icon="checkmark-done"
-        size="lg"
+        label={`Add ${formatNumber(total.calories)} kcal`}
+        disabled={!canLog}
         onPress={log}
-        style={!canLog && { opacity: 0.4 }}
       />
     </BottomSheet>
   );
 }
 
-function Total({ label, value, color }: { label: string; value: string; color: string }) {
+function Total({ label, grams, color }: { label: string; grams: number; color: string }) {
   return (
-    <View style={styles.total}>
-      <Text style={[styles.totalValue, { color }]}>{value}</Text>
-      <Text style={styles.totalLabel}>{label}</Text>
+    <View style={{ flex: 1 }}>
+      <View style={[styles.swatch, { backgroundColor: color }]} />
+      <Txt variant="strong">{Math.round(grams)} g</Txt>
+      <Txt variant="small" color={Palette.inkMuted}>
+        {label}
+      </Txt>
     </View>
   );
 }
 
-function PartButton({
-  icon,
-  label,
-  color = Palette.text,
-  onPress,
-}: {
-  icon: 'add' | 'remove' | 'trash-outline';
-  label: string;
-  color?: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable style={styles.partButton} hitSlop={6} accessibilityLabel={label} onPress={onPress}>
-      <Ionicons name={icon} size={16} color={color} />
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  category: {
-    color: Palette.cyan,
-    fontSize: 12,
-    fontWeight: '800',
-    marginBottom: 2,
-  },
-  total: {
-    flex: 1,
-    backgroundColor: Palette.card,
-    borderColor: Palette.border,
-    borderWidth: 1,
+  totals: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 10,
+    padding: 16,
     borderRadius: Radius.md,
-    paddingVertical: 10,
-    alignItems: 'center',
-    gap: 2,
+    backgroundColor: Palette.mist,
   },
-  totalValue: {
-    fontSize: 18,
-    fontWeight: '900',
-  },
-  totalLabel: {
-    color: Palette.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
-  },
+  swatch: { width: 26, height: 6, borderRadius: 3, marginBottom: 4 },
   part: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: Palette.bgElevated,
-    borderColor: Palette.border,
-    borderWidth: 1,
-    borderRadius: Radius.md,
-    padding: 12,
+    gap: 6,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: Palette.line,
   },
-  partName: {
-    color: Palette.text,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  partButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  portion: {
-    color: Palette.text,
-    fontSize: 13,
-    fontWeight: '800',
-    minWidth: 30,
-    textAlign: 'center',
-  },
-  servings: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
+  portion: { minWidth: 38, textAlign: 'center' },
+  servings: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   serving: {
-    backgroundColor: Palette.card,
-    borderColor: Palette.border,
-    borderWidth: 1,
+    justifyContent: 'center',
+    minHeight: 42,
+    backgroundColor: Palette.mist,
     borderRadius: Radius.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-  },
-  servingActive: {
-    borderColor: Palette.cyan,
-  },
-  servingText: {
-    color: Palette.text,
-    fontSize: 13,
-    fontWeight: '600',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
   meal: {
     flex: 1,
     alignItems: 'center',
     gap: 4,
-    backgroundColor: Palette.card,
-    borderColor: Palette.border,
-    borderWidth: 1,
-    borderRadius: Radius.md,
-    paddingVertical: 10,
+    backgroundColor: Palette.mist,
+    borderRadius: Radius.sm,
+    paddingVertical: 11,
+    paddingHorizontal: 4,
   },
-  mealText: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
+  chosen: { backgroundColor: Palette.band },
 });
