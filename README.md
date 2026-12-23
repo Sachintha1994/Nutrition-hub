@@ -16,6 +16,20 @@ npm test
 npx tsc --noEmit
 ```
 
+## Build it
+
+Builds run on Expo's servers, so no Android Studio or Xcode is needed. You need [Node.js](https://nodejs.org) 22 and an Expo account.
+
+```bash
+npx eas-cli login
+npx eas-cli build --platform android --profile preview
+```
+
+- `preview` makes an APK that installs directly on an Android phone. It needs no store account.
+- `production` makes the build for the stores. The iPhone one needs an Apple Developer account.
+
+The first build asks to create the Expo project and an Android keystore. Answer yes to both, then commit the project ID it adds to `app.json`. Expo keeps the keystore.
+
 ## Where things are
 
 - `src/app`: the four tabs, Hub, Add Food, History and Settings
