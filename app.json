@@ -8,12 +8,14 @@
     "scheme": "kemalog",
     "userInterfaceStyle": "dark",
     "ios": {
+      "bundleIdentifier": "com.kemalog.app",
       "supportsTablet": true,
       "config": {
         "usesNonExemptEncryption": false
       }
     },
     "android": {
+      "package": "com.kemalog.app",
       "adaptiveIcon": {
         "backgroundColor": "#090D16",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
