@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kemalog-scan",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    // The AI model that reads the photos. Compare models with "npm run try-photos".
+    "MODEL": "claude-sonnet-5-6",
+    // Scans allowed in one UTC day: for everyone together, and from one internet address.
+    // The first one is what limits the AI bill.
+    "DAILY_LIMIT": "200",
+    "DAILY_LIMIT_PER_ADDRESS": "40"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "USAGE", "class_name": "Usage" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Usage"] }],
+  // Counts and errors only. The code never logs a photo or an address.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } }
+}

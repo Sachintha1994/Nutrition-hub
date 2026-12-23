@@ -1,6 +1,6 @@
 # KemaLog
 
-A food and water diary for iPhone and Android, built with Expo. Everything a person logs stays on their phone: there is no account, no server and no tracking.
+A food and water diary for iPhone and Android, built with Expo. Everything a person logs stays on their phone: there is no account and no tracking. Only a photo they choose to scan leaves it.
 
 ## Run it
 
@@ -34,6 +34,7 @@ The first build asks to create the Expo project and an Android keystore. Answer 
 
 - `src/app`: the four tabs, Today, Add food, History and Settings
 - `src/lib`: the rules for days, goals and food search, with their tests
+- `server`: the photo scan server, with its own README. The scan button is hidden until `EXPO_PUBLIC_SCAN_URL` points to it
 - `src/hooks/useAppState.ts`: saves and shares the app's data
 - `src/constants/theme.ts` and `src/components/ui`: the colours, type and shared parts every screen is built from
 - `src/constants/app.ts`: the app name, the health note and the food data credit

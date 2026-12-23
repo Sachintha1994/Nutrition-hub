@@ -5,10 +5,12 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { CustomFoodForm } from '@/components/food/custom-food-form';
 import { FoodSheet, type LoggedFood, type Selection } from '@/components/food/food-sheet';
+import { ScanSheet } from '@/components/food/scan-sheet';
 import { BandColumn, Button, formatNumber, Screen, Section } from '@/components/ui/kit';
 import { FoodArt, type FoodArtName } from '@/components/ui/food-art';
 import { useToast } from '@/components/ui/toast';
 import { Txt } from '@/components/ui/text';
+import { SCAN_URL } from '@/constants/app';
 import { FOOD_PRESETS } from '@/constants/foods';
 import { Fonts, MealTypeStyle, Palette, Radius } from '@/constants/theme';
 import { useAppState } from '@/hooks/useAppState';
@@ -24,6 +26,7 @@ export default function AddFoodScreen() {
   const [query, setQuery] = useState('');
   const [mealType, setMealType] = useState<MealType | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
 
@@ -41,6 +44,7 @@ export default function AddFoodScreen() {
 
   const handleLog = async (food: LoggedFood) => {
     setSelection(null);
+    setIsScanning(false);
     setQuery('');
     setMealType(null);
     await logMeal(
@@ -102,6 +106,10 @@ export default function AddFoodScreen() {
   return (
     <>
       <Screen title="Add food" band={band}>
+        {SCAN_URL && !isSearching ? (
+          <Button id="scan-food" label="Scan a meal" icon="camera" onPress={() => setIsScanning(true)} />
+        ) : null}
+
         {myFoods.length > 0 && (
           <Section title="My foods" note="Calories in one serving">
             <View>
@@ -171,6 +179,10 @@ export default function AddFoodScreen() {
           onLog={handleLog}
           onClose={() => setSelection(null)}
         />
+      )}
+
+      {isScanning && (
+        <ScanSheet initialMealType={mealType} onLog={handleLog} onClose={() => setIsScanning(false)} />
       )}
 
       {isCreating && (

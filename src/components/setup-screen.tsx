@@ -76,7 +76,7 @@ function SetupForm() {
               Set your daily goals
             </Txt>
             <Txt color={Palette.onBandMuted}>
-              You can change them later in Settings. Everything stays on your phone.
+              You can change them later in Settings. What you log stays on your phone.
             </Txt>
           </View>
         </View>

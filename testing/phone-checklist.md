@@ -21,6 +21,15 @@ Do this on one iPhone and one Android phone with every build that goes to the st
 - [ ] Delete a meal on Today, then tap Undo: it comes back in the same place
 - [ ] Take water and cardio down with the minus buttons
 
+## Photo scan
+- [ ] The first scan asks for your agreement before it opens the camera
+- [ ] Take a photo of a plate: the foods and weights appear, and changing a weight changes the calories
+- [ ] Choose a photo from the library, including a HEIC photo on iPhone and one taken sideways
+- [ ] Refuse the camera: the app explains it, and "Open phone settings" works
+- [ ] Scan something that is not food, and scan in airplane mode: each gives a clear message
+- [ ] Close the sheet while it is scanning: nothing is logged
+- [ ] Settings, "Stop sending photos": the next scan asks again
+
 ## Phone settings
 - [ ] Largest text size: numbers and buttons are still readable
 - [ ] VoiceOver or TalkBack reads each button's name

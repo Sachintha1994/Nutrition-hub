@@ -5,7 +5,9 @@
   "sections": [
     {
       "title": "In short",
-      "body": ["KemaLog keeps what you enter on your phone. We do not collect it, see it, sell it or share it. There is no account, no advertising and no tracking."]
+      "body": [
+        "KemaLog keeps your diary on your phone. If you choose to scan a meal, that photo is sent to an AI service to estimate its calories. We do not keep the photo, and we do not sell your data. There is no account, no advertising and no tracking."
+      ]
     },
     {
       "title": "What the app stores",
@@ -15,27 +17,44 @@
       ]
     },
     {
+      "title": "Photos you scan",
+      "body": [
+        "Scanning is optional, and the app asks for your agreement before the first photo. A smaller copy of the photo, without its location, goes to our server and from there to Anthropic, an AI company in the United States, which estimates the foods in it. Nothing else you entered in the app is sent.",
+        "Our server does not store the photo or the result. To limit how many scans are made, it counts scans for each internet address and deletes those counts after two days. Our server runs on Cloudflare, which handles the connection for us.",
+        "Anthropic does not use the photo to train its AI by default. It normally deletes the photo and the result within 30 days. It can keep them longer when the law requires it or when they are flagged for breaking its usage rules.",
+        "You can stop this at any time in Settings under Photo scan."
+      ]
+    },
+    {
       "title": "Phone backups",
-      "body": ["If you turned on your phone's own backup, such as iCloud or Google backup, that backup can include the app's data. Apple or Google handles it under your settings and their privacy policies."]
+      "body": [
+        "If you turned on your phone's own backup, such as iCloud or Google backup, that backup can include the app's data. Apple or Google handles it under your settings and their privacy policies."
+      ]
     },
     {
       "title": "How long it is kept, and how to delete it",
       "body": [
         "The data stays until you delete it. Open Settings in the app and choose Delete all my data to erase everything, or uninstall the app.",
-        "We hold no copy, so there is nothing for us to delete. Copies in your phone's backup are deleted in your iCloud or Google settings."
+        "We hold no copy of your diary or your photos, so there is nothing for us to delete. Copies in your phone's backup are deleted in your iCloud or Google settings."
       ]
     },
     {
       "title": "Permissions",
-      "body": ["The app does not ask for your camera, photos, location, contacts or health data from other apps."]
+      "body": [
+        "The app asks for the camera only when you choose to take a photo of a meal. If you choose an existing photo, the app gets only that photo. It does not ask for your location, contacts or health data from other apps."
+      ]
     },
     {
       "title": "Changes",
-      "body": ["If the app starts to handle data in a new way, we will update this policy and its date before that version is released."]
+      "body": [
+        "If the app starts to handle data in a new way, we will update this policy and its date before that version is released."
+      ]
     },
     {
       "title": "Contact",
-      "body": ["Questions about privacy can be sent through the page below. It is public, so please do not write health details there."]
+      "body": [
+        "Questions about privacy can be sent through the page below. It is public, so please do not write health details there."
+      ]
     }
   ]
 }
