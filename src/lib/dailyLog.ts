@@ -1,0 +1,192 @@
+/**
+ * Rules for the daily tracking data. Pure functions only: no storage, no React.
+ * Each local calendar day has its own record, and totals are worked out from the
+ * records rather than stored.
+ */
+
+export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+
+export interface MealLog {
+  id: string;
+  time: string;
+  name: string;
+  category: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fats: number;
+  portion: number;
+  type: MealType;
+}
+
+export interface UserProfile {
+  name: string;
+  goalCalories: number;
+  weight: number;
+  targetWeight: number;
+  dietType: 'balanced' | 'highprotein' | 'keto' | 'vegan';
+  goalProtein: number;
+  goalCarbs: number;
+  goalFats: number;
+}
+
+export interface DayRecord {
+  logs: MealLog[];
+  waterLogged: number;
+  activeBurn: number;
+  /** The calorie goal on that day, so later goal changes don't rewrite history. */
+  goalCalories: number;
+}
+
+export interface StoredState {
+  version: 2;
+  userProfile: UserProfile;
+  /** Keyed by local date, YYYY-MM-DD. */
+  days: Record<string, DayRecord>;
+}
+
+export interface CalendarDay {
+  key: string;
+  date: Date;
+  calories: number;
+  hasMeals: boolean;
+  isCompleted: boolean;
+}
+
+/** A day counts as on track once this share of the calorie goal is logged. */
+const ON_TRACK_RATIO = 0.75;
+
+export const DEFAULT_PROFILE: UserProfile = {
+  name: 'Alex Carter',
+  goalCalories: 2000,
+  weight: 74,
+  targetWeight: 72,
+  dietType: 'balanced',
+  goalProtein: 130,
+  goalCarbs: 220,
+  goalFats: 65,
+};
+
+export const emptyState = (): StoredState => ({
+  version: 2,
+  userProfile: { ...DEFAULT_PROFILE },
+  days: {},
+});
+
+/** Local calendar date as YYYY-MM-DD. toISOString() would give the UTC date. */
+export function dayKey(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+/** The day `offset` days away from `key`, at noon so clock changes can't shift the date. */
+function dateFromKey(key: string, offset = 0): Date {
+  const [year, month, day] = key.split('-').map(Number);
+  return new Date(year, month - 1, day + offset, 12);
+}
+
+export function getDay(state: StoredState, key: string): DayRecord {
+  return (
+    state.days[key] ?? {
+      logs: [],
+      waterLogged: 0,
+      activeBurn: 0,
+      goalCalories: state.userProfile.goalCalories,
+    }
+  );
+}
+
+export function updateDay(
+  state: StoredState,
+  key: string,
+  change: (day: DayRecord) => Partial<DayRecord>
+): StoredState {
+  const day = getDay(state, key);
+  return { ...state, days: { ...state.days, [key]: { ...day, ...change(day) } } };
+}
+
+export function updateProfile(
+  state: StoredState,
+  key: string,
+  profile: Partial<UserProfile>
+): StoredState {
+  const next = { ...state, userProfile: { ...state.userProfile, ...profile } };
+  // Today follows the new goal; earlier days keep the goal they had.
+  return state.days[key]
+    ? updateDay(next, key, () => ({ goalCalories: next.userProfile.goalCalories }))
+    : next;
+}
+
+export function dayCalories(day: DayRecord): number {
+  return day.logs.reduce((sum, meal) => sum + meal.calories, 0);
+}
+
+/** The last `count` days, oldest first, ending on `todayKey`. */
+export function getCalendar(state: StoredState, todayKey: string, count: number): CalendarDay[] {
+  return Array.from({ length: count }, (_, i) => {
+    const date = dateFromKey(todayKey, i - (count - 1));
+    const key = dayKey(date);
+    const day = getDay(state, key);
+    const calories = dayCalories(day);
+    const hasMeals = day.logs.length > 0;
+    return {
+      key,
+      date,
+      calories,
+      hasMeals,
+      isCompleted: hasMeals && calories >= (day.goalCalories || 2000) * ON_TRACK_RATIO,
+    };
+  });
+}
+
+/** Consecutive days with a meal, ending today, or yesterday if today is still empty. */
+export function getStreak(state: StoredState, todayKey: string): number {
+  const hasMeals = (offset: number) =>
+    getDay(state, dayKey(dateFromKey(todayKey, offset))).logs.length > 0;
+
+  let offset = hasMeals(0) ? 0 : -1;
+  let streak = 0;
+  while (hasMeals(offset)) {
+    streak += 1;
+    offset -= 1;
+  }
+  return streak;
+}
+
+/** Days from the first record up to today, at least 1 and at most `max`. */
+export function getTrackedDays(state: StoredState, todayKey: string, max: number): number {
+  const first = Object.keys(state.days).sort()[0];
+  if (!first || first >= todayKey) return 1;
+  const days = Math.round(
+    (dateFromKey(todayKey).getTime() - dateFromKey(first).getTime()) / 86_400_000
+  );
+  return Math.min(max, days + 1);
+}
+
+/** Reads saved data of any version. Version 1 kept one running list for all days. */
+export function migrate(saved: any, now: Date): StoredState {
+  const userProfile: UserProfile = { ...DEFAULT_PROFILE, ...saved?.userProfile };
+  if (saved?.version === 2) {
+    return { version: 2, userProfile, days: saved.days ?? {} };
+  }
+
+  let state: StoredState = { version: 2, userProfile, days: {} };
+  const lastLogged = saved?.lastLoggedDate ? new Date(saved.lastLoggedDate) : now;
+  const fallbackKey = dayKey(Number.isNaN(lastLogged.getTime()) ? now : lastLogged);
+
+  for (const meal of (saved?.logs ?? []) as MealLog[]) {
+    // Version 1 ids are "log_<timestamp>", which tells us the real day.
+    const loggedAt = Number(/^log_(\d+)$/.exec(meal.id)?.[1]);
+    const key = loggedAt ? dayKey(new Date(loggedAt)) : fallbackKey;
+    state = updateDay(state, key, (day) => ({ logs: [...day.logs, meal] }));
+  }
+  if (saved?.waterLogged || saved?.activeBurn) {
+    state = updateDay(state, fallbackKey, () => ({
+      waterLogged: saved.waterLogged ?? 0,
+      activeBurn: saved.activeBurn ?? 0,
+    }));
+  }
+  // The old weeklyHistory held demo numbers, so it is dropped.
+  return state;
+}

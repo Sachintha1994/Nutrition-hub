@@ -30,31 +30,11 @@ export default function HistoryScreen() {
   // Selected day for interactive tooltip
   const [selectedDayIndex, setSelectedDayIndex] = useState<number | null>(null);
 
-  // Generate last 35 days (5 full weeks) for a cleaner calendar grid
-  const calendarDays = React.useMemo(() => {
-    const days: { date: string; dayNum: number; month: string; isCompleted: boolean; cals: number }[] = [];
-    for (let i = 34; i >= 0; i--) {
-      const date = new Date();
-      date.setDate(date.getDate() - i);
-      const isToday = i === 0;
-      const completed = isToday
-        ? (state.weeklyHistory[state.weeklyHistory.length - 1] || 0) >= (state.userProfile.goalCalories || 2000) * 0.75
-        : (i % 3 !== 0); // Deterministic pattern for past demo days
-      days.push({
-        date: date.toDateString(),
-        dayNum: date.getDate(),
-        month: date.toLocaleString('default', { month: 'short' }),
-        isCompleted: completed,
-        cals: isToday ? (state.weeklyHistory[state.weeklyHistory.length - 1] || 0) : Math.round(1800 + (i * 37) % 500)
-      });
-    }
-    return days;
-  }, [state.weeklyHistory, state.userProfile.goalCalories]);
-
+  const calendarDays = state.calendar;
   const selectedDay = selectedDayIndex !== null ? calendarDays[selectedDayIndex] : null;
 
   const completedCount = calendarDays.filter(d => d.isCompleted).length;
-  const consistencyRate = Math.round((completedCount / calendarDays.length) * 100);
+  const consistencyRate = Math.round((completedCount / state.trackedDays) * 100);
 
   const streakBadgeSize = sz(isTablet ? 84 : 68);
 
@@ -156,7 +136,7 @@ export default function HistoryScreen() {
                           }
                         ]}
                       />
-                      <Text style={[styles.dayNumber, { fontSize: fs(9) }]}>{day.dayNum}</Text>
+                      <Text style={[styles.dayNumber, { fontSize: fs(9) }]}>{day.date.getDate()}</Text>
                     </Pressable>
                   );
                 })}
@@ -173,11 +153,13 @@ export default function HistoryScreen() {
                       color={selectedDay.isCompleted ? Palette.emerald : Palette.red}
                     />
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.tooltipDate}>{selectedDay.date}</Text>
+                      <Text style={styles.tooltipDate}>{selectedDay.date.toDateString()}</Text>
                       <Text style={styles.tooltipSub}>
                         {selectedDay.isCompleted
-                          ? `Goal met · ${selectedDay.cals} kcal recorded`
-                          : 'Goal missed or incomplete log'}
+                          ? `Goal met · ${selectedDay.calories} kcal recorded`
+                          : selectedDay.hasMeals
+                            ? `Below goal · ${selectedDay.calories} kcal recorded`
+                            : 'No meals logged'}
                       </Text>
                     </View>
                   </View>
@@ -209,7 +191,7 @@ export default function HistoryScreen() {
               <IconBadge icon="trophy" color={Palette.blue} size={36} />
               <Text style={[styles.metricVal, { fontSize: fs(24) }]}>
                 {completedCount}
-                <Text style={[styles.metricUnit, { fontSize: fs(12) }]}> / {calendarDays.length} days</Text>
+                <Text style={[styles.metricUnit, { fontSize: fs(12) }]}> / {state.trackedDays} {state.trackedDays === 1 ? 'day' : 'days'}</Text>
               </Text>
               <Text style={[styles.metricLabel, { fontSize: fs(12) }]}>Days on Track</Text>
             </GlassCard>

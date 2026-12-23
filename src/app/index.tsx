@@ -233,12 +233,11 @@ export default function HomeScreen() {
   /* --------------------------------- Chart -------------------------------- */
 
   const chartHeight = sz(isTablet ? 190 : 150);
-  const weekly = [...state.weeklyHistory];
-  const weekLabels = weekly.map((_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (weekly.length - 1 - i));
-    return i === weekly.length - 1 ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short' });
-  });
+  const week = state.calendar.slice(-7);
+  const weekly = week.map((day) => day.calories);
+  const weekLabels = week.map((day, i) =>
+    i === week.length - 1 ? 'Today' : day.date.toLocaleDateString('en-US', { weekday: 'short' })
+  );
 
   const buildChart = (w: number) => {
     const maxVal = Math.max(goalCalories * 1.25, ...weekly, 1);
@@ -259,7 +258,9 @@ export default function HomeScreen() {
   };
 
   const chart = chartWidth > 0 ? buildChart(chartWidth) : null;
-  const avgCals = Math.round(weekly.reduce((a, b) => a + b, 0) / Math.max(1, weekly.length));
+  // Average over the days with meals, so days before the first use don't pull it down.
+  const loggedDays = week.filter((day) => day.hasMeals).length;
+  const avgCals = Math.round(weekly.reduce((a, b) => a + b, 0) / Math.max(1, loggedDays));
   const bestDay = Math.max(...weekly, 0);
 
   /* ------------------------------- Sub-views ------------------------------ */

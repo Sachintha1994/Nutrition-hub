@@ -16,6 +16,9 @@
     "resolveJsonModule": true,
     "allowJs": true,
     "noImplicitAny": false,
+    "types": [
+      "jest"
+    ],
     "paths": {
       "@/*": [
         "./src/*"
