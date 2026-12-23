@@ -14,6 +14,7 @@ import { BananaLeaf, Plate } from '@/components/ui/leaf';
 import { Fill, useCountTo } from '@/components/ui/motion';
 import { Txt } from '@/components/ui/text';
 import { useToast } from '@/components/ui/toast';
+import { WeightCard } from '@/components/weight/weight-card';
 import { MacroColors, MealTypeStyle, Palette, Radius } from '@/constants/theme';
 import { useResponsive } from '@/hooks/use-responsive';
 import { useAppState, type MealLog } from '@/hooks/useAppState';
@@ -173,7 +174,7 @@ export default function TodayScreen() {
               accessibilityLabel={`${state.streak}-day streak. Open History`}
               hitSlop={6}
               style={styles.streak}
-              onPress={() => router.push('/history')}>
+              onPress={() => router.push({ pathname: '/history', params: { show: 'calories' } })}>
               <Ionicons name="flame" size={18} color={Palette.turmeric} />
               <Txt variant="strong" color={Palette.onBand}>
                 {state.streak}
@@ -185,7 +186,10 @@ export default function TodayScreen() {
         {macros}
         <View style={{ flexDirection: isTablet ? 'row' : 'column', gap: 32 }}>
           <View style={isTablet && { flex: 1.3 }}>{meals}</View>
-          <View style={isTablet && { flex: 1 }}>{extras}</View>
+          <View style={[{ gap: 12 }, isTablet && { flex: 1 }]}>
+            {extras}
+            <WeightCard />
+          </View>
         </View>
       </Screen>
       {editingGoals && <GoalsSheet onClose={() => setEditingGoals(false)} />}
