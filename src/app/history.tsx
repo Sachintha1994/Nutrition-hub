@@ -11,6 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { useAppState } from '@/hooks/useAppState';
+import type { CalendarDay } from '@/lib/dailyLog';
 import { useResponsive } from '@/hooks/use-responsive';
 import { Palette, Gradients, Radius, BottomTabInset } from '@/constants/theme';
 import {
@@ -21,6 +22,15 @@ import {
   IconBadge,
   SectionHeader,
 } from '@/components/ui/kit';
+
+const dayStatus = (day: CalendarDay) =>
+  day.isCompleted
+    ? `Goal met · ${day.calories} kcal recorded`
+    : day.hasMeals
+      ? `Below goal · ${day.calories} kcal recorded`
+      : 'No meals logged';
+
+const MILESTONES = [7, 14, 30, 60, 100, 200, 365, 500, 1000];
 
 export default function HistoryScreen() {
   const { state } = useAppState();
@@ -35,6 +45,8 @@ export default function HistoryScreen() {
 
   const completedCount = calendarDays.filter(d => d.isCompleted).length;
   const consistencyRate = Math.round((completedCount / state.trackedDays) * 100);
+
+  const milestone = MILESTONES.find((days) => days > state.streak) ?? state.streak;
 
   const streakBadgeSize = sz(isTablet ? 84 : 68);
 
@@ -87,14 +99,14 @@ export default function HistoryScreen() {
               {/* Progress Bar inside Streak Card */}
               <View style={styles.streakMilestone}>
                 <View style={styles.milestoneHeader}>
-                  <Text style={[styles.milestoneLabel, { fontSize: fs(11) }]}>Next Milestone: 7 Days</Text>
-                  <Text style={[styles.milestoneValue, { fontSize: fs(11) }]}>{Math.min(state.streak, 7)}/7</Text>
+                  <Text style={[styles.milestoneLabel, { fontSize: fs(11) }]}>Next Milestone: {milestone} Days</Text>
+                  <Text style={[styles.milestoneValue, { fontSize: fs(11) }]}>{state.streak}/{milestone}</Text>
                 </View>
                 <View style={styles.progressTrack}>
                   <View
                     style={[
                       styles.progressFill,
-                      { width: `${Math.min(100, (state.streak / 7) * 100)}%` }
+                      { width: `${(state.streak / milestone) * 100}%` }
                     ]}
                   />
                 </View>
@@ -121,7 +133,8 @@ export default function HistoryScreen() {
                   return (
                     <Pressable
                       key={idx}
-                      hitSlop={4}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${day.date.toDateString()}, ${dayStatus(day)}`}
                       onPress={() => setSelectedDayIndex(isSelected ? null : idx)}
                       style={styles.dayWrapper}
                     >
@@ -136,7 +149,7 @@ export default function HistoryScreen() {
                           }
                         ]}
                       />
-                      <Text style={[styles.dayNumber, { fontSize: fs(9) }]}>{day.date.getDate()}</Text>
+                      <Text maxFontSizeMultiplier={1.3} style={[styles.dayNumber, { fontSize: fs(9) }]}>{day.date.getDate()}</Text>
                     </Pressable>
                   );
                 })}
@@ -155,11 +168,7 @@ export default function HistoryScreen() {
                     <View style={{ flex: 1 }}>
                       <Text style={styles.tooltipDate}>{selectedDay.date.toDateString()}</Text>
                       <Text style={styles.tooltipSub}>
-                        {selectedDay.isCompleted
-                          ? `Goal met · ${selectedDay.calories} kcal recorded`
-                          : selectedDay.hasMeals
-                            ? `Below goal · ${selectedDay.calories} kcal recorded`
-                            : 'No meals logged'}
+                        {dayStatus(selectedDay)}
                       </Text>
                     </View>
                   </View>
@@ -314,12 +323,12 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 10
+    rowGap: 10
   },
   dayWrapper: {
     alignItems: 'center',
-    width: 32,
+    // Seven to a row, so each row is one week.
+    width: '14.28%',
     gap: 4
   },
   daySquare: {

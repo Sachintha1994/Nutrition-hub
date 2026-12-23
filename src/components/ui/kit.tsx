@@ -185,6 +185,7 @@ export function GradientButton({
     <Pressable
       nativeID={id}
       testID={id}
+      accessibilityRole="button"
       onPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         onPress?.();
@@ -375,6 +376,7 @@ export function SegmentedControl<T extends string>({
               <Ionicons name={opt.icon} size={fs(14)} color={active ? '#04121A' : Palette.textSecondary} />
             )}
             <Text
+              maxFontSizeMultiplier={1.3}
               style={[styles.segmentText, { fontSize: fs(13), color: active ? '#04121A' : Palette.textSecondary }]}
               numberOfLines={1}>
               {opt.label}
@@ -385,6 +387,8 @@ export function SegmentedControl<T extends string>({
           <Pressable
             key={opt.key}
             nativeID={`segment-${opt.key}`}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
             style={{ flex: 1 }}
             onPress={() => {
               Haptics.selectionAsync();
