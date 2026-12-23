@@ -33,7 +33,7 @@ The first build asks to create the Expo project and an Android keystore. Answer 
 ## Where things are
 
 - `src/app`: the four tabs, Today, Add food, History and Settings
-- `src/lib`: the rules for days, goals and food search, with their tests
+- `src/lib`: the rules for days, goals, weight and food search, with their tests
 - `src/hooks/useAppState.ts`: saves and shares the app's data
 - `src/constants/theme.ts` and `src/components/ui`: the colours, type and shared parts every screen is built from
 - `src/constants/app.ts`: the app name, the health note and the food data credit

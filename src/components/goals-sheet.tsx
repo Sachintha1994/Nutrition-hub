@@ -15,32 +15,29 @@ const MACROS = [
   { key: 'goalFats', label: 'Fats' },
 ] as const;
 
-const WEIGHTS = [
-  { key: 'weight', label: 'Weight now, optional' },
-  { key: 'targetWeight', label: 'Target, optional' },
-] as const;
+/** Weight now is not here: it follows the weight log. */
+type GoalField = Exclude<NumberField, 'weight'>;
 
-/** Edits the name, calorie goal, diet, macros and weights. Nothing is saved until Save. */
+/** Edits the name, calorie goal, diet, macros and target weight. Nothing is saved until Save. */
 export function GoalsSheet({ onClose }: { onClose: () => void }) {
   const { state, updateProfile } = useAppState();
   const profile = state.userProfile;
   const [name, setName] = useState(profile.name);
   const [diet, setDiet] = useState<DietType>(profile.dietType);
-  const [values, setValues] = useState<Record<NumberField, string>>({
+  const [values, setValues] = useState<Record<GoalField, string>>({
     goalCalories: String(profile.goalCalories),
     goalProtein: String(profile.goalProtein),
     goalCarbs: String(profile.goalCarbs),
     goalFats: String(profile.goalFats),
-    weight: String(profile.weight ?? ''),
     targetWeight: String(profile.targetWeight ?? ''),
   });
 
-  const fields = Object.keys(values) as NumberField[];
-  const errorFor = (field: NumberField) =>
+  const fields = Object.keys(values) as GoalField[];
+  const errorFor = (field: GoalField) =>
     parseField(field, values[field]) === undefined ? fieldHint(field) : undefined;
   const invalid = fields.some((field) => errorFor(field));
 
-  const setValue = (field: NumberField, text: string) => setValues((current) => ({ ...current, [field]: text }));
+  const setValue = (field: GoalField, text: string) => setValues((current) => ({ ...current, [field]: text }));
 
   /** A new calorie goal or diet shares the calories out again. */
   const shareOut = (caloriesText: string, nextDiet: DietType) => {
@@ -105,21 +102,15 @@ export function GoalsSheet({ onClose }: { onClose: () => void }) {
           </View>
         ))}
       </View>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        {WEIGHTS.map(({ key, label }) => (
-          <View key={key} style={{ flex: 1 }}>
-            <Field
-              id={`field-${key}`}
-              label={label}
-              unit="kg"
-              keyboardType="decimal-pad"
-              value={values[key]}
-              error={errorFor(key)}
-              onChangeText={(text) => setValue(key, text)}
-            />
-          </View>
-        ))}
-      </View>
+      <Field
+        id="field-targetWeight"
+        label="Target weight, optional"
+        unit="kg"
+        keyboardType="decimal-pad"
+        value={values.targetWeight}
+        error={errorFor('targetWeight')}
+        onChangeText={(text) => setValue('targetWeight', text)}
+      />
       <Field
         id="field-name"
         label="Name, optional"

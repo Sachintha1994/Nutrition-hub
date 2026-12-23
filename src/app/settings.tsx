@@ -73,7 +73,7 @@ export default function SettingsScreen() {
             id="delete-all"
             label="Delete all my data"
             icon="trash-outline"
-            question="Delete your profile, goals, history and saved foods from this phone? This cannot be undone."
+            question="Delete your profile, goals, meals, weight log and saved foods from this phone? This cannot be undone."
             confirmLabel="Delete all"
             onConfirm={async () => setDeleteFailed(!(await deleteAllData()))}
           />
