@@ -12,6 +12,7 @@ Do this on one iPhone and one Android phone with every build that goes to the st
 ## Each day
 - [ ] All four tabs open, and the tab bar does not cover the last item on a screen
 - [ ] Search "banana", log 150 g, and see it on Today
+- [ ] Search "kiribath", "appa" and "parippu", and log one of them
 - [ ] Create a food and log it
 - [ ] Add water, then close the app fully and open it: everything is still there
 - [ ] Turn on airplane mode: everything still works

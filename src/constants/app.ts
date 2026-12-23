@@ -8,4 +8,9 @@ export const HEALTH_NOTE =
 
 export const FOOD_DATA_NOTE =
   'Food values come from the USDA National Nutrient Database for Standard Reference, Release 28. ' +
-  'They are averages, so the food on your plate can differ.';
+  'Sri Lankan dishes come from Opatha et al. (2025), “Development of a country-specific food composition database for Sri Lanka”, ' +
+  'Journal of Food Composition and Analysis 140, 107230 (doi.org/10.1016/j.jfca.2025.107230), and their curry spoon size from ' +
+  'Jayawardena and Herath (2017), “Development of a food atlas for Sri Lankan adults”, BMC Nutrition 3, 43 ' +
+  '(doi.org/10.1186/s40795-017-0160-4). Both are used under CC BY 4.0 (creativecommons.org/licenses/by/4.0), ' +
+  'with values rounded, some dishes renamed and some left out. ' +
+  'All values are averages, so the food on your plate can differ.';
