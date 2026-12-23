@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { AmountSheet, type AmountSheetProps } from '@/components/amount-sheet';
 import { LogAgain } from '@/components/food/log-again';
 import { GoalsSheet } from '@/components/goals-sheet';
 import { FoodArt } from '@/components/ui/food-art';
@@ -21,9 +22,7 @@ import { useAppState, type MealLog } from '@/hooks/useAppState';
 import { dayKey, mealTypeAt, type MealType } from '@/lib/dailyLog';
 
 const MEAL_TYPES = Object.keys(MealTypeStyle) as MealType[];
-const GLASS_ML = 250;
 const WATER_GOAL_ML = 2000;
-const CARDIO_KCAL = 150;
 
 const greeting = () => {
   const hour = new Date().getHours();
@@ -36,11 +35,12 @@ const sumOf = (logs: MealLog[], key: 'calories' | 'protein' | 'carbs' | 'fats') 
   logs.reduce((sum, meal) => sum + meal[key], 0);
 
 export default function TodayScreen() {
-  const { state, loading, deleteMeal, undoDeleteMeal, addWater, setWaterLevel, changeCardio } = useAppState();
+  const { state, loading, deleteMeal, undoDeleteMeal } = useAppState();
   const { width, isTablet } = useResponsive();
   const router = useRouter();
   const toast = useToast();
   const [editingGoals, setEditingGoals] = useState(false);
+  const [amountSheet, setAmountSheet] = useState<Pick<AmountSheetProps, 'kind' | 'remove'> | null>(null);
 
   const eaten = sumOf(state.logs, 'calories');
   const left = state.userProfile.goalCalories + state.activeBurn - eaten;
@@ -140,10 +140,10 @@ export default function TodayScreen() {
           id="water"
           color={Palette.water}
           canRemove={waterLogged > 0}
-          addLabel="Add 250 ml of water"
-          removeLabel="Remove 250 ml of water"
-          onAdd={() => addWater(GLASS_ML)}
-          onRemove={() => setWaterLevel(Math.max(0, Math.ceil(waterLogged / GLASS_ML) - 1))}
+          addLabel="Add water"
+          removeLabel="Take away water"
+          onAdd={() => setAmountSheet({ kind: 'water', remove: false })}
+          onRemove={() => setAmountSheet({ kind: 'water', remove: true })}
         />
       </View>
       <View style={[styles.tile, { backgroundColor: Palette.paprikaSoft }]}>
@@ -152,10 +152,10 @@ export default function TodayScreen() {
           id="cardio"
           color="#B4481B"
           canRemove={activeBurn > 0}
-          addLabel="Add 150 kcal of cardio"
-          removeLabel="Remove 150 kcal of cardio"
-          onAdd={() => changeCardio(CARDIO_KCAL)}
-          onRemove={() => changeCardio(-CARDIO_KCAL)}
+          addLabel="Add cardio calories"
+          removeLabel="Take away cardio calories"
+          onAdd={() => setAmountSheet({ kind: 'cardio', remove: false })}
+          onRemove={() => setAmountSheet({ kind: 'cardio', remove: true })}
         />
       </View>
     </View>
@@ -192,6 +192,7 @@ export default function TodayScreen() {
           </View>
         </View>
       </Screen>
+      {amountSheet && <AmountSheet {...amountSheet} onClose={() => setAmountSheet(null)} />}
       {editingGoals && <GoalsSheet onClose={() => setEditingGoals(false)} />}
     </>
   );
