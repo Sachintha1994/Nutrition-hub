@@ -1,15 +1,22 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BandColumn, Bar, formatNumber, Screen, Section } from '@/components/ui/kit';
 import { Fill } from '@/components/ui/motion';
+import { Segments } from '@/components/ui/segments';
 import { Txt } from '@/components/ui/text';
+import { WeightBand, WeightLog } from '@/components/weight/weight-history';
 import { Palette, Radius } from '@/constants/theme';
 import { useAppState } from '@/hooks/useAppState';
 import type { CalendarDay } from '@/lib/dailyLog';
 
 const MILESTONES = [7, 14, 30, 60, 100, 200, 365, 500, 1000];
 const CHART_HEIGHT = 150;
+const VIEWS: { value: 'calories' | 'weight'; label: string }[] = [
+  { value: 'calories', label: 'Calories' },
+  { value: 'weight', label: 'Weight' },
+];
 
 const dayStatus = (day: CalendarDay) =>
   day.isCompleted
@@ -26,6 +33,9 @@ const longDate = (day: CalendarDay) =>
 
 export default function HistoryScreen() {
   const { state } = useAppState();
+  const router = useRouter();
+  // In the address, so Today can open either view.
+  const showWeight = useLocalSearchParams<{ show?: string }>().show === 'weight';
   const { calendar, streak, trackedDays, userProfile } = state;
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
@@ -39,20 +49,8 @@ export default function HistoryScreen() {
   const onTrack = calendar.filter((day) => day.isCompleted).length;
   const milestone = MILESTONES.find((days) => days > streak) ?? streak;
 
-  return (
-    <Screen
-      title="History"
-      band={
-        <BandColumn style={{ gap: 16 }}>
-          <Txt color={Palette.onBandMuted}>Calories in the last 7 days</Txt>
-          <WeekChart week={week} goal={userProfile.goalCalories} />
-          <View style={styles.figures}>
-            <Figure label="Daily average" value={average} />
-            <Figure label="Highest day" value={highest} />
-            <Figure label="Goal line" value={userProfile.goalCalories} />
-          </View>
-        </BandColumn>
-      }>
+  const calorieHistory = (
+    <>
       <View style={styles.streak}>
         <View style={styles.streakTop}>
           <Txt variant="heading">{streak > 0 ? `${streak}-day streak` : 'No streak yet'}</Txt>
@@ -103,6 +101,37 @@ export default function HistoryScreen() {
           <Legend label="No meals" />
         </View>
       </Section>
+    </>
+  );
+
+  return (
+    <Screen
+      title="History"
+      band={
+        <BandColumn style={{ gap: 16 }}>
+          <Segments
+            id="history-view"
+            label="What to show"
+            options={VIEWS}
+            value={showWeight ? 'weight' : 'calories'}
+            onChange={(show) => router.setParams({ show })}
+          />
+          {showWeight ? (
+            <WeightBand />
+          ) : (
+            <>
+              <Txt color={Palette.onBandMuted}>Calories in the last 7 days</Txt>
+              <WeekChart week={week} goal={userProfile.goalCalories} />
+              <View style={styles.figures}>
+                <Figure label="Daily average" value={average} />
+                <Figure label="Highest day" value={highest} />
+                <Figure label="Goal line" value={userProfile.goalCalories} />
+              </View>
+            </>
+          )}
+        </BandColumn>
+      }>
+      {showWeight ? <WeightLog /> : calorieHistory}
     </Screen>
   );
 }

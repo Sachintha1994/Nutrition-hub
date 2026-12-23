@@ -22,7 +22,7 @@ export interface MealLog {
 export interface UserProfile {
   name: string;
   goalCalories: number;
-  /** Kilograms, or null when the person didn't give it. */
+  /** Kilograms, or null when the person didn't give it. Follows the newest logged weight. */
   weight: number | null;
   targetWeight: number | null;
   dietType: 'balanced' | 'highprotein' | 'keto' | 'vegan';
@@ -57,6 +57,8 @@ export interface StoredState {
   customFoods: CustomFood[];
   /** Keyed by local date, YYYY-MM-DD. */
   days: Record<string, DayRecord>;
+  /** Body weight in kilograms, at most one a day. Keyed like `days`. */
+  weights: Record<string, number>;
 }
 
 export interface CalendarDay {
@@ -90,6 +92,7 @@ export const emptyState = (): StoredState => ({
   userProfile: { ...DEFAULT_PROFILE },
   customFoods: [],
   days: {},
+  weights: {},
 });
 
 /** The meal people usually eat at this hour. */
@@ -115,7 +118,7 @@ export function dayKey(date: Date): string {
 }
 
 /** The day `offset` days away from `key`, at noon so clock changes can't shift the date. */
-function dateFromKey(key: string, offset = 0): Date {
+export function dateFromKey(key: string, offset = 0): Date {
   const [year, month, day] = key.split('-').map(Number);
   return new Date(year, month - 1, day + offset, 12);
 }
@@ -200,7 +203,7 @@ export function getTrackedDays(state: StoredState, todayKey: string, max: number
 
 /**
  * Reads saved data of any version. Version 1 kept one running list for all days,
- * and version 2 had no custom foods.
+ * version 2 had no custom foods, and early version 3 data had no weights.
  */
 export function migrate(saved: any, now: Date): StoredState {
   const isDemo = !saved?.userProfile || saved.userProfile.name === DEMO_NAME;
@@ -213,10 +216,11 @@ export function migrate(saved: any, now: Date): StoredState {
       userProfile,
       customFoods: saved.customFoods ?? [],
       days: saved.days ?? {},
+      weights: saved.weights ?? {},
     };
   }
 
-  let state: StoredState = { version: 3, setupDone, userProfile, customFoods: [], days: {} };
+  let state: StoredState = { version: 3, setupDone, userProfile, customFoods: [], days: {}, weights: {} };
   const lastLogged = saved?.lastLoggedDate ? new Date(saved.lastLoggedDate) : now;
   const fallbackKey = dayKey(Number.isNaN(lastLogged.getTime()) ? now : lastLogged);
 

@@ -20,6 +20,9 @@ Do this on one iPhone and one Android phone with every build that goes to the st
 - [ ] Tap the goal on Today, change the calories, and save
 - [ ] Delete a meal on Today, then tap Undo: it comes back in the same place
 - [ ] Take water and cardio down with the minus buttons
+- [ ] Log your weight from Today, then open History, Weight: the new point is at the end of the line
+- [ ] Log a weight for yesterday with the arrow in the weight sheet, then delete it and tap Undo
+- [ ] Slide a finger along the weight chart: the number and date above it follow, and the page still scrolls up and down
 
 ## Phone settings
 - [ ] Largest text size: numbers and buttons are still readable
