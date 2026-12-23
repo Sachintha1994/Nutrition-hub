@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -13,6 +13,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CornerLeaf } from '@/components/ui/leaf';
+import { Fill } from '@/components/ui/motion';
 import { Txt } from '@/components/ui/text';
 import { BottomTabInset, Fonts, Palette, Radius } from '@/constants/theme';
 import { useResponsive } from '@/hooks/use-responsive';
@@ -27,13 +29,15 @@ interface ScreenProps {
   kicker?: string;
   /** Sits to the right of the title. */
   action?: React.ReactNode;
+  /** Set when the band has its own leaf. */
+  plainBand?: boolean;
   /** More content on the green band, under the title. */
   band?: React.ReactNode;
   children: React.ReactNode;
 }
 
 /** A tab screen: a green band at the top, then the white page. */
-export function Screen({ title, kicker, action, band, children }: ScreenProps) {
+export function Screen({ title, kicker, action, plainBand, band, children }: ScreenProps) {
   const { gutter, maxWidth } = useResponsive();
   const insets = useSafeAreaInsets();
   const column = { width: '100%', maxWidth, alignSelf: 'center', paddingHorizontal: gutter } as const;
@@ -48,6 +52,7 @@ export function Screen({ title, kicker, action, band, children }: ScreenProps) {
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{ flexGrow: 1 }}>
         <View style={[styles.band, { paddingTop: insets.top + 14 }]}>
+          {!plainBand && <CornerLeaf />}
           <View style={[column, styles.titleRow]}>
             <View style={{ flex: 1 }}>
               {kicker ? (
@@ -143,7 +148,7 @@ export function Button({ label, onPress, icon, look = 'primary', disabled, id, s
       }}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 },
+        { backgroundColor, opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
         style,
       ]}>
       {icon && <Ionicons name={icon} size={19} color={color} />}
@@ -180,7 +185,7 @@ export function IconButton({
         Haptics.selectionAsync();
         onPress();
       }}
-      style={({ pressed }) => [styles.iconButton, { backgroundColor: background, opacity: pressed ? 0.7 : 1 }]}>
+      style={({ pressed }) => [styles.iconButton, { backgroundColor: background, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
       <Ionicons name={icon} size={20} color={color} />
     </Pressable>
   );
@@ -197,17 +202,24 @@ interface FieldProps extends TextInputProps {
 }
 
 export function Field({ id, label, unit, error, style, ...input }: FieldProps) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: 6 }}>
       <Txt variant="small" color={Palette.inkMuted}>
         {label}
       </Txt>
-      <View style={[styles.field, error ? { borderColor: Palette.danger } : null]}>
+      <View style={[
+          styles.field,
+          focused && { borderColor: Palette.band },
+          error ? { borderColor: Palette.danger } : null,
+        ]}>
         <TextInput
           nativeID={id}
           accessibilityLabel={unit ? `${label}, ${unit}` : label}
           placeholderTextColor={Palette.inkMuted}
           style={[styles.input, style]}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           {...input}
         />
         {unit && (
@@ -232,18 +244,9 @@ export function ErrorText({ children }: { children: React.ReactNode }) {
 /* --------------------------------- Bits ---------------------------------- */
 
 export function Bar({ progress, color, track = Palette.mist }: { progress: number; color: string; track?: string }) {
-  const width = `${Math.max(0, Math.min(1, progress || 0)) * 100}%` as const;
   return (
     <View style={[styles.bar, { backgroundColor: track }]}>
-      <View style={[styles.barFill, { width, backgroundColor: color }]} />
-    </View>
-  );
-}
-
-export function IconDisc({ icon, color, background }: { icon: IconName; color: string; background: string }) {
-  return (
-    <View style={[styles.disc, { backgroundColor: background }]}>
-      <Ionicons name={icon} size={21} color={color} />
+      <Fill axis="width" progress={progress} style={[styles.barFill, { backgroundColor: color }]} />
     </View>
   );
 }
@@ -254,7 +257,7 @@ export const formatNumber = (value: number) => Math.round(value).toLocaleString(
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Palette.paper },
   pullArea: { position: 'absolute', top: 0, left: 0, right: 0, height: '40%', backgroundColor: Palette.band },
-  band: { backgroundColor: Palette.band, paddingBottom: 20, gap: 14 },
+  band: { overflow: 'hidden', backgroundColor: Palette.band, paddingBottom: 20, gap: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   page: { flex: 1, backgroundColor: Palette.paper },
   button: {
@@ -268,13 +271,13 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   buttonText: { flexShrink: 1, textAlign: 'center' },
-  iconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    borderWidth: 1.5,
-    borderColor: Palette.line,
+    borderWidth: 2,
+    borderColor: '#819187',
     borderRadius: Radius.sm,
     paddingHorizontal: 14,
     backgroundColor: Palette.paper,
@@ -291,5 +294,4 @@ const styles = StyleSheet.create({
   },
   bar: { height: 10, borderRadius: 5, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 5 },
-  disc: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });

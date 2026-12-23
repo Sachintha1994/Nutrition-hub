@@ -1,5 +1,4 @@
-import type { Ionicons } from '@expo/vector-icons';
-import type { ComponentProps } from 'react';
+import type { FoodArtName } from '@/components/ui/food-art';
 
 export interface FoodComponent {
   label: string;
@@ -18,7 +17,7 @@ export interface FoodItem {
   carbs: number;
   fats: number;
   macroType: string;
-  icon: ComponentProps<typeof Ionicons>['name'];
+  art: FoodArtName;
   components: FoodComponent[];
 }
 
@@ -32,7 +31,7 @@ export const FOOD_PRESETS: FoodItem[] = [
     carbs: 36,
     fats: 22,
     macroType: 'Balanced',
-    icon: 'egg',
+    art: 'eggToast',
     components: [
       { label: 'Poached Eggs (2)', calories: 140, protein: 12, carbs: 1, fats: 10 },
       { label: 'Avocado Mash', calories: 160, protein: 2, carbs: 9, fats: 12 },
@@ -48,7 +47,7 @@ export const FOOD_PRESETS: FoodItem[] = [
     carbs: 28,
     fats: 32,
     macroType: 'High Protein',
-    icon: 'fish',
+    art: 'salmonBowl',
     components: [
       { label: 'Grilled Salmon (150g)', calories: 310, protein: 34, carbs: 0, fats: 18 },
       { label: 'Steamed Quinoa (100g)', calories: 120, protein: 4, carbs: 21, fats: 2 },
@@ -64,7 +63,7 @@ export const FOOD_PRESETS: FoodItem[] = [
     carbs: 45,
     fats: 48,
     macroType: 'High Fat',
-    icon: 'fast-food',
+    art: 'burger',
     components: [
       { label: 'Double Beef Patties', calories: 460, protein: 38, carbs: 0, fats: 34 },
       { label: 'Cheddar Cheese Slice (2)', calories: 180, protein: 8, carbs: 1, fats: 14 },
@@ -80,7 +79,7 @@ export const FOOD_PRESETS: FoodItem[] = [
     carbs: 52,
     fats: 16,
     macroType: 'High Carb',
-    icon: 'leaf',
+    art: 'saladBowl',
     components: [
       { label: 'Hummus & Falafel (3)', calories: 180, protein: 6, carbs: 18, fats: 9 },
       { label: 'Chickpeas & Quinoa', calories: 150, protein: 4, carbs: 30, fats: 2 },
@@ -96,7 +95,7 @@ export const FOOD_PRESETS: FoodItem[] = [
     carbs: 38,
     fats: 15,
     macroType: 'Balanced',
-    icon: 'pizza',
+    art: 'pizza',
     components: [
       { label: 'Mozzarella & Pepperoni', calories: 180, protein: 8, carbs: 2, fats: 15 },
       { label: 'Woodfired Crust', calories: 160, protein: 6, carbs: 36, fats: 0 }
@@ -111,7 +110,7 @@ export const FOOD_PRESETS: FoodItem[] = [
     carbs: 10,
     fats: 30,
     macroType: 'High Protein',
-    icon: 'restaurant',
+    art: 'caesar',
     components: [
       { label: 'Grilled Chicken (120g)', calories: 190, protein: 28, carbs: 0, fats: 8 },
       { label: 'Parmesan & Croutons', calories: 110, protein: 4, carbs: 8, fats: 6 },

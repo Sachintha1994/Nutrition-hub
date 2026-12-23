@@ -18,11 +18,14 @@ Do this on one iPhone and one Android phone with every build that goes to the st
 - [ ] Leave the app open past midnight, or open it the next morning: the day starts at 0 and yesterday is in History
 - [ ] Tap + next to Dinner, log a food, and see it under Dinner
 - [ ] Tap the goal on Today, change the calories, and save
+- [ ] Delete a meal on Today, then tap Undo: it comes back in the same place
+- [ ] Take water and cardio down with the minus buttons
 
 ## Phone settings
 - [ ] Largest text size: numbers and buttons are still readable
 - [ ] VoiceOver or TalkBack reads each button's name
 - [ ] Turn the phone sideways: nothing is cut off
+- [ ] Turn on Reduce Motion: nothing slides or counts up, and every number is right
 
 ## Settings tab
 - [ ] The privacy policy opens, and its contact link opens the browser

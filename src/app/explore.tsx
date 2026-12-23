@@ -5,7 +5,9 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { CustomFoodForm } from '@/components/food/custom-food-form';
 import { FoodSheet, type LoggedFood, type Selection } from '@/components/food/food-sheet';
-import { BandColumn, Button, formatNumber, IconDisc, Screen, Section, type IconName } from '@/components/ui/kit';
+import { BandColumn, Button, formatNumber, Screen, Section } from '@/components/ui/kit';
+import { FoodArt, type FoodArtName } from '@/components/ui/food-art';
+import { useToast } from '@/components/ui/toast';
 import { Txt } from '@/components/ui/text';
 import { FOOD_PRESETS } from '@/constants/foods';
 import { Fonts, MealTypeStyle, Palette, Radius } from '@/constants/theme';
@@ -16,12 +18,14 @@ import { searchFoods } from '@/lib/foodSearch';
 export default function AddFoodScreen() {
   const { state, logMeal, addCustomFood, deleteCustomFood } = useAppState();
   const router = useRouter();
+  const toast = useToast();
   const params = useLocalSearchParams<{ mealType?: string }>();
 
   const [query, setQuery] = useState('');
   const [mealType, setMealType] = useState<MealType | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
 
   // Today opens this screen for one meal. Clear it so the same one can be tapped again.
   useEffect(() => {
@@ -50,11 +54,12 @@ export default function AddFoodScreen() {
       food.mealType
     );
     router.push('/');
+    toast({ text: `Added to ${MealTypeStyle[food.mealType].label.toLowerCase()}` });
   };
 
   const band = (
     <BandColumn style={{ gap: 12 }}>
-      <View style={styles.searchBox}>
+      <View style={[styles.searchBox, searchFocused && { borderColor: Palette.turmeric }]}>
         <Ionicons name="search" size={20} color={Palette.inkMuted} />
         <TextInput
           nativeID="food-search"
@@ -66,6 +71,8 @@ export default function AddFoodScreen() {
           returnKeyType="search"
           value={query}
           onChangeText={setQuery}
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setSearchFocused(false)}
         />
         {query.length > 0 && (
           <Pressable
@@ -84,6 +91,7 @@ export default function AddFoodScreen() {
           hitSlop={8}
           style={styles.mealTag}
           onPress={() => setMealType(null)}>
+          <FoodArt name={MealTypeStyle[mealType].art} size={26} />
           <Txt variant="small">Adding to {MealTypeStyle[mealType].label.toLowerCase()}</Txt>
           <Ionicons name="close" size={16} color={Palette.ink} />
         </Pressable>
@@ -100,7 +108,7 @@ export default function AddFoodScreen() {
               {myFoods.map((food) => (
                 <FoodRow
                   key={food.id}
-                  icon="bookmark"
+                  art="pot"
                   name={food.name}
                   calories={food.calories}
                   onPress={() => setSelection({ kind: 'custom', food })}
@@ -133,7 +141,7 @@ export default function AddFoodScreen() {
               {FOOD_PRESETS.map((meal) => (
                 <FoodRow
                   key={meal.id}
-                  icon={meal.icon}
+                  art={meal.art}
                   name={meal.name}
                   detail={meal.macroType}
                   calories={meal.calories}
@@ -183,13 +191,13 @@ export default function AddFoodScreen() {
 interface FoodRowProps {
   name: string;
   detail?: string;
-  icon?: IconName;
+  art?: FoodArtName;
   calories: number;
   onPress: () => void;
   onDelete?: () => void;
 }
 
-function FoodRow({ name, detail, icon, calories, onPress, onDelete }: FoodRowProps) {
+function FoodRow({ name, detail, art, calories, onPress, onDelete }: FoodRowProps) {
   return (
     <View style={styles.row}>
       <Pressable
@@ -197,7 +205,7 @@ function FoodRow({ name, detail, icon, calories, onPress, onDelete }: FoodRowPro
         accessibilityRole="button"
         style={({ pressed }) => [styles.rowMain, pressed && { opacity: 0.6 }]}
         onPress={onPress}>
-        {icon && <IconDisc icon={icon} color="#8A5B00" background={Palette.turmericSoft} />}
+        {art && <FoodArt name={art} size={54} />}
         <View style={{ flex: 1 }}>
           <Txt variant="strong" numberOfLines={2}>
             {name}
@@ -225,13 +233,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     backgroundColor: Palette.paper,
+    borderWidth: 3,
+    borderColor: Palette.paper,
     borderRadius: Radius.md,
     paddingHorizontal: 16,
   },
   searchInput: {
     flex: 1,
     minWidth: 0,
-    minHeight: 54,
+    minHeight: 50,
     color: Palette.ink,
     fontFamily: Fonts.medium,
     fontSize: 17,
@@ -244,8 +254,9 @@ const styles = StyleSheet.create({
     gap: 6,
     backgroundColor: Palette.turmeric,
     borderRadius: Radius.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingLeft: 8,
+    paddingRight: 14,
+    paddingVertical: 6,
   },
   row: {
     flexDirection: 'row',

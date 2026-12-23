@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DietPicker } from '@/components/diet-picker';
 import { Button, Field } from '@/components/ui/kit';
 import { BananaLeaf, Plate } from '@/components/ui/leaf';
+import { LeafDishes } from '@/components/ui/leaf-dishes';
 import { Txt } from '@/components/ui/text';
 import { APP_NAME, HEALTH_NOTE } from '@/constants/app';
 import { Palette, Radius } from '@/constants/theme';
@@ -65,6 +66,7 @@ function SetupForm() {
         contentContainerStyle={{ paddingBottom: insets.bottom + 28 }}>
         <View style={{ backgroundColor: Palette.band, paddingTop: insets.top + 20, paddingBottom: 24, gap: 16 }}>
           <BananaLeaf height={190}>
+            <LeafDishes types={['breakfast', 'lunch', 'dinner', 'snack']} size={56} />
             <Plate size={156} progress={0.7}>
               <Txt variant="heading">{APP_NAME}</Txt>
             </Plate>

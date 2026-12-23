@@ -5,7 +5,9 @@ import {
   getDay,
   getStreak,
   getTrackedDays,
+  mealTypeAt,
   migrate,
+  restoreMeal,
   updateDay,
   updateProfile,
   type MealLog,
@@ -151,4 +153,15 @@ test('the old sample profile is dropped and setup is asked for', () => {
 test('a finished setup without a name stays finished', () => {
   const saved = { ...emptyState(), setupDone: true };
   expect(migrate(JSON.parse(JSON.stringify(saved)), new Date()).setupDone).toBe(true);
+});
+
+test('a deleted meal goes back to its old place, once', () => {
+  const day = { logs: [meal(100, 'log_1'), meal(300, 'log_3')], waterLogged: 0, activeBurn: 0, goalCalories: 2000 };
+  const logs = restoreMeal(day, meal(200, 'log_2'));
+  expect(logs.map(({ id }) => id)).toEqual(['log_1', 'log_2', 'log_3']);
+  expect(restoreMeal({ ...day, logs }, meal(200, 'log_2'))).toHaveLength(3);
+});
+
+test('the suggested meal follows the time of day', () => {
+  expect([7, 11, 16, 21].map(mealTypeAt)).toEqual(['breakfast', 'lunch', 'dinner', 'snack']);
 });

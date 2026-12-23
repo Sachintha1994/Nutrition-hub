@@ -3,19 +3,25 @@ import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { GoalsSheet } from '@/components/goals-sheet';
-import { BandColumn, Bar, Button, formatNumber, IconButton, IconDisc, Screen, Section } from '@/components/ui/kit';
+import { FoodArt } from '@/components/ui/food-art';
+import { BandColumn, Bar, formatNumber, IconButton, Screen, Section } from '@/components/ui/kit';
+import { LeafDishes } from '@/components/ui/leaf-dishes';
 import { BananaLeaf, Plate } from '@/components/ui/leaf';
+import { Fill, useCountTo } from '@/components/ui/motion';
 import { Txt } from '@/components/ui/text';
+import { useToast } from '@/components/ui/toast';
 import { MacroColors, MealTypeStyle, Palette, Radius } from '@/constants/theme';
 import { useResponsive } from '@/hooks/use-responsive';
 import { useAppState, type MealLog } from '@/hooks/useAppState';
-import type { MealType } from '@/lib/dailyLog';
+import { dayKey, mealTypeAt, type MealType } from '@/lib/dailyLog';
 
 const MEAL_TYPES = Object.keys(MealTypeStyle) as MealType[];
 const GLASS_ML = 250;
-const GLASSES = 8;
+const WATER_GOAL_ML = 2000;
+const CARDIO_KCAL = 150;
 
 const greeting = () => {
   const hour = new Date().getHours();
@@ -28,10 +34,15 @@ const sumOf = (logs: MealLog[], key: 'calories' | 'protein' | 'carbs' | 'fats') 
   logs.reduce((sum, meal) => sum + meal[key], 0);
 
 export default function TodayScreen() {
-  const { state, loading, deleteMeal, addWater, setWaterLevel, logCardio } = useAppState();
+  const { state, loading, deleteMeal, undoDeleteMeal, addWater, setWaterLevel, changeCardio } = useAppState();
   const { width, isTablet } = useResponsive();
   const router = useRouter();
+  const toast = useToast();
   const [editingGoals, setEditingGoals] = useState(false);
+
+  const eaten = sumOf(state.logs, 'calories');
+  const left = state.userProfile.goalCalories + state.activeBurn - eaten;
+  const shownLeft = useCountTo(left);
 
   if (loading) {
     return (
@@ -43,20 +54,19 @@ export default function TodayScreen() {
 
   const { logs, activeBurn, waterLogged, userProfile } = state;
   const { goalCalories, goalProtein, goalCarbs, goalFats } = userProfile;
-  const eaten = sumOf(logs, 'calories');
-  const left = goalCalories + activeBurn - eaten;
   const firstName = userProfile.name.trim().split(' ')[0];
-  const plateSize = isTablet ? 260 : Math.min(236, width * 0.6);
+  const plateSize = isTablet ? 260 : Math.min(224, width * 0.56);
 
   const band = (
     <>
-      <BananaLeaf height={plateSize + 34}>
+      <BananaLeaf height={plateSize + 44}>
+        <LeafDishes types={MEAL_TYPES.filter((type) => logs.some((meal) => meal.type === type))} size={isTablet ? 104 : width * 0.17} />
         <Plate size={plateSize} progress={eaten / Math.max(1, goalCalories + activeBurn)} over={left < 0}>
           <Txt
             maxFontSizeMultiplier={1.2}
             variant="title"
             style={{ fontSize: plateSize * 0.2, lineHeight: plateSize * 0.23 }}>
-            {formatNumber(Math.abs(left))}
+            {formatNumber(Math.abs(shownLeft))}
           </Txt>
           <Txt
             maxFontSizeMultiplier={1.2}
@@ -90,6 +100,13 @@ export default function TodayScreen() {
     </View>
   );
 
+  const remove = (meal: MealLog) => {
+    const date = dayKey(new Date());
+    deleteMeal(meal.id);
+    toast({ text: `Deleted ${meal.name}`, onUndo: () => undoDeleteMeal(meal, date) });
+  };
+
+  const nextMeal = mealTypeAt(new Date().getHours());
   const meals = (
     <Section title="Meals">
       <View>
@@ -98,71 +115,76 @@ export default function TodayScreen() {
             key={type}
             type={type}
             first={i === 0}
+            isNext={type === nextMeal}
             logs={logs.filter((meal) => meal.type === type)}
             onAdd={() => router.push({ pathname: '/explore', params: { mealType: type } })}
-            onDelete={deleteMeal}
+            onDelete={remove}
           />
         ))}
       </View>
     </Section>
   );
 
-  const glasses = Math.min(GLASSES, Math.floor(waterLogged / GLASS_ML));
-  const water = (
-    <View style={[styles.panel, { backgroundColor: Palette.waterSoft }]}>
-      <View style={styles.panelTop}>
-        <Txt variant="heading">Water</Txt>
-        <Txt variant="strong">
-          {formatNumber(waterLogged)} of {formatNumber(GLASS_ML * GLASSES)} ml
-        </Txt>
+  const extras = (
+    <View style={{ flexDirection: 'row', gap: 12 }}>
+      <View style={[styles.tile, { backgroundColor: Palette.waterSoft }]}>
+        <Fill axis="height" progress={(waterLogged / WATER_GOAL_ML) * 0.86} style={styles.waterFill}>
+          <Svg style={styles.wave} width="100%" height={12} viewBox="0 0 200 12" preserveAspectRatio="none">
+            <Path d="M0 12 V6 C25 -2 50 -2 75 5 S125 13 150 6 S185 0 200 4 V12 Z" fill={Palette.waterFill} />
+          </Svg>
+        </Fill>
+        <TileText title="Water" value={waterLogged} unit={`of ${formatNumber(WATER_GOAL_ML)} ml`} />
+        <Stepper
+          id="water"
+          color={Palette.water}
+          canRemove={waterLogged > 0}
+          addLabel="Add 250 ml of water"
+          removeLabel="Remove 250 ml of water"
+          onAdd={() => addWater(GLASS_ML)}
+          onRemove={() => setWaterLevel(Math.max(0, Math.ceil(waterLogged / GLASS_ML) - 1))}
+        />
       </View>
-      <View style={styles.glasses}>
-        {Array.from({ length: GLASSES }, (_, i) => {
-          const full = i < glasses;
-          // Tapping the last full glass empties it again.
-          const next = i + 1 === glasses ? i : i + 1;
-          return (
-            <Pressable
-              key={i}
-              accessibilityRole="button"
-              accessibilityLabel={`Set water to ${next * GLASS_ML} ml`}
-              style={styles.glassTouch}
-              onPress={() => {
-                Haptics.selectionAsync();
-                setWaterLevel(next);
-              }}>
-              <View style={styles.glass}>{full && <View style={styles.glassWater} />}</View>
-            </Pressable>
-          );
-        })}
+      <View style={[styles.tile, { backgroundColor: Palette.paprikaSoft }]}>
+        <TileText title="Cardio" value={activeBurn} unit="kcal burned" />
+        <Stepper
+          id="cardio"
+          color="#B4481B"
+          canRemove={activeBurn > 0}
+          addLabel="Add 150 kcal of cardio"
+          removeLabel="Remove 150 kcal of cardio"
+          onAdd={() => changeCardio(CARDIO_KCAL)}
+          onRemove={() => changeCardio(-CARDIO_KCAL)}
+        />
       </View>
-      <Button id="add-water" label="Add 250 ml" icon="add" look="water" onPress={() => addWater(GLASS_ML)} />
-    </View>
-  );
-
-  const cardio = (
-    <View style={[styles.panel, { backgroundColor: Palette.paprikaSoft }]}>
-      <View style={styles.panelTop}>
-        <Txt variant="heading">Cardio</Txt>
-        <Txt variant="strong">{activeBurn > 0 ? `${formatNumber(activeBurn)} kcal burned` : 'Nothing logged yet'}</Txt>
-      </View>
-      <Button id="log-workout" label="Add 150 kcal" icon="add" look="spice" onPress={logCardio} />
     </View>
   );
 
   return (
     <>
       <Screen
-        kicker={new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
-        title={firstName ? `${greeting()}, ${firstName}` : greeting()}
+        kicker={firstName ? `${greeting()}, ${firstName}` : greeting()}
+        title={new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })}
+        plainBand
+        action={
+          state.streak > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${state.streak}-day streak. Open History`}
+              hitSlop={6}
+              style={styles.streak}
+              onPress={() => router.push('/history')}>
+              <Ionicons name="flame" size={18} color={Palette.turmeric} />
+              <Txt variant="strong" color={Palette.onBand}>
+                {state.streak}
+              </Txt>
+            </Pressable>
+          ) : null
+        }
         band={band}>
         {macros}
         <View style={{ flexDirection: isTablet ? 'row' : 'column', gap: 32 }}>
           <View style={isTablet && { flex: 1.3 }}>{meals}</View>
-          <View style={[{ gap: 14 }, isTablet && { flex: 1 }]}>
-            {water}
-            {cardio}
-          </View>
+          <View style={isTablet && { flex: 1 }}>{extras}</View>
         </View>
       </Screen>
       {editingGoals && <GoalsSheet onClose={() => setEditingGoals(false)} />}
@@ -195,6 +217,42 @@ function Macro({ label, eaten, goal, color }: { label: string; eaten: number; go
   );
 }
 
+function TileText({ title, value, unit }: { title: string; value: number; unit: string }) {
+  const shown = useCountTo(value);
+  return (
+    <View>
+      <Txt variant="strong">{title}</Txt>
+      <Txt variant="title" maxFontSizeMultiplier={1.3} accessibilityLabel={`${value} ${unit}`}>
+        {formatNumber(shown)}
+      </Txt>
+      <Txt variant="small">{unit}</Txt>
+    </View>
+  );
+}
+
+interface StepperProps {
+  id: string;
+  color: string;
+  canRemove: boolean;
+  addLabel: string;
+  removeLabel: string;
+  onAdd: () => void;
+  onRemove: () => void;
+}
+
+function Stepper({ id, color, canRemove, addLabel, removeLabel, onAdd, onRemove }: StepperProps) {
+  return (
+    <View style={styles.stepper}>
+      {canRemove ? (
+        <IconButton id={`remove-${id}`} icon="remove" label={removeLabel} color={color} background="#FFFFFF" onPress={onRemove} />
+      ) : (
+        <View />
+      )}
+      <IconButton id={`add-${id}`} icon="add" label={addLabel} color="#FFFFFF" background={color} onPress={onAdd} />
+    </View>
+  );
+}
+
 /** Grams of one macro, in the colour of its bar at the top of the page. */
 function MacroDot({ grams, color }: { grams: number; color: string }) {
   return (
@@ -210,17 +268,19 @@ function MacroDot({ grams, color }: { grams: number; color: string }) {
 interface MealGroupProps {
   type: MealType;
   first: boolean;
+  /** The meal for this time of day gets the stronger button. */
+  isNext: boolean;
   logs: MealLog[];
   onAdd: () => void;
-  onDelete: (id: string) => void;
+  onDelete: (meal: MealLog) => void;
 }
 
-function MealGroup({ type, first, logs, onAdd, onDelete }: MealGroupProps) {
+function MealGroup({ type, first, isNext, logs, onAdd, onDelete }: MealGroupProps) {
   const meta = MealTypeStyle[type];
   return (
     <View style={[styles.meal, !first && styles.divided]}>
       <View style={styles.mealTop}>
-        <IconDisc icon={meta.icon} color={meta.color} background={meta.soft} />
+        <FoodArt name={meta.art} size={56} />
         <View style={{ flex: 1 }}>
           <Txt variant="strong" style={{ fontSize: 18 }}>
             {meta.label}
@@ -229,7 +289,14 @@ function MealGroup({ type, first, logs, onAdd, onDelete }: MealGroupProps) {
             {logs.length > 0 ? `${formatNumber(sumOf(logs, 'calories'))} kcal` : 'Nothing yet'}
           </Txt>
         </View>
-        <IconButton id={`add-${type}`} icon="add" label={`Add to ${meta.label.toLowerCase()}`} onPress={onAdd} />
+        <IconButton
+          id={`add-${type}`}
+          icon="add"
+          label={`Add to ${meta.label.toLowerCase()}`}
+          color={isNext ? '#FFFFFF' : Palette.band}
+          background={isNext ? Palette.band : Palette.mist}
+          onPress={onAdd}
+        />
       </View>
       {logs.map((meal) => (
         <View key={meal.id} style={styles.food}>
@@ -254,10 +321,10 @@ function MealGroup({ type, first, logs, onAdd, onDelete }: MealGroupProps) {
             nativeID={`delete-meal-${meal.id}`}
             accessibilityRole="button"
             accessibilityLabel={`Delete ${meal.name}`}
-            hitSlop={12}
+            hitSlop={13}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              onDelete(meal.id);
+              onDelete(meal);
             }}>
             <Ionicons name="trash-outline" size={19} color={Palette.inkMuted} />
           </Pressable>
@@ -275,25 +342,21 @@ const styles = StyleSheet.create({
   meal: { paddingVertical: 14, gap: 12 },
   divided: { borderTopWidth: 1, borderTopColor: Palette.line },
   mealTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  food: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingLeft: 56 },
+  food: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingLeft: 68 },
   foodMacros: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12 },
   macroDot: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   dot: { width: 9, height: 9, borderRadius: 5 },
-  panel: { borderRadius: Radius.lg, padding: 18, gap: 16 },
-  panelTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12 },
-  glasses: { flexDirection: 'row', justifyContent: 'space-between' },
-  glassTouch: { flex: 1, alignItems: 'center', paddingVertical: 4 },
-  glass: {
-    width: 27,
-    height: 40,
-    justifyContent: 'flex-end',
-    padding: 2,
-    borderWidth: 2,
-    borderTopWidth: 0,
-    borderColor: Palette.water,
-    borderBottomLeftRadius: 8,
-    borderBottomRightRadius: 8,
-    backgroundColor: '#FFFFFF',
+  streak: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    minHeight: 38,
+    paddingHorizontal: 13,
+    borderRadius: Radius.pill,
+    backgroundColor: Palette.bandDeep,
   },
-  glassWater: { height: '78%', borderBottomLeftRadius: 4, borderBottomRightRadius: 4, backgroundColor: '#4FA9D6' },
+  tile: { flex: 1, minHeight: 190, justifyContent: 'space-between', padding: 16, borderRadius: Radius.lg, overflow: 'hidden' },
+  waterFill: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: Palette.waterFill },
+  wave: { position: 'absolute', left: 0, right: 0, top: -11 },
+  stepper: { flexDirection: 'row', justifyContent: 'space-between' },
 });

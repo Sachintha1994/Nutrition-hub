@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BandColumn, Bar, formatNumber, Screen, Section } from '@/components/ui/kit';
+import { Fill } from '@/components/ui/motion';
 import { Txt } from '@/components/ui/text';
 import { Palette, Radius } from '@/constants/theme';
 import { useAppState } from '@/hooks/useAppState';
@@ -81,8 +82,8 @@ export default function HistoryScreen() {
               <View
                 style={[
                   styles.day,
-                  day.hasMeals && { backgroundColor: '#CFE8D7' },
-                  day.isCompleted && { backgroundColor: Palette.leaf },
+                  day.hasMeals ? { backgroundColor: Palette.belowGoal } : styles.empty,
+                  day.isCompleted && { backgroundColor: Palette.onTrack },
                   day.key === selected.key && styles.daySelected,
                 ]}>
                 <Txt variant="small" maxFontSizeMultiplier={1.2} color={day.isCompleted ? '#FFFFFF' : Palette.ink}>
@@ -97,9 +98,9 @@ export default function HistoryScreen() {
           <Txt>{dayStatus(selected)}</Txt>
         </View>
         <View style={styles.legend}>
-          <Legend color={Palette.leaf} label="On track" />
-          <Legend color="#CFE8D7" label="Below goal" />
-          <Legend color={Palette.mist} label="No meals" />
+          <Legend color={Palette.onTrack} label="On track" />
+          <Legend color={Palette.belowGoal} label="Below goal" />
+          <Legend label="No meals" />
         </View>
       </Section>
     </Screen>
@@ -117,11 +118,13 @@ function WeekChart({ week, goal }: { week: CalendarDay[]; goal: number }) {
         <View style={styles.bars}>
           {week.map((day) => (
             <View key={day.key} accessible accessibilityLabel={`${longDate(day)}, ${dayStatus(day)}`} style={styles.barCell}>
-              <View
+              <Fill
+                axis="height"
+                progress={day.calories / max}
                 style={{
                   width: '100%',
                   maxWidth: 44,
-                  height: Math.max(4, (day.calories / max) * CHART_HEIGHT),
+                  minHeight: 4,
                   borderTopLeftRadius: 8,
                   borderTopRightRadius: 8,
                   backgroundColor: day.isCompleted ? Palette.turmeric : day.hasMeals ? Palette.leafLight : '#2A6650',
@@ -161,10 +164,10 @@ function Figure({ label, value }: { label: string; value: number }) {
   );
 }
 
-function Legend({ color, label }: { color: string; label: string }) {
+function Legend({ color, label }: { color?: string; label: string }) {
   return (
     <View style={styles.legendItem}>
-      <View style={[styles.legendDot, { backgroundColor: color }]} />
+      <View style={[styles.legendDot, color ? { backgroundColor: color } : styles.empty]} />
       <Txt variant="small" color={Palette.inkMuted}>
         {label}
       </Txt>
@@ -197,8 +200,8 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Palette.mist,
   },
+  empty: { borderWidth: 1.5, borderColor: Palette.line },
   daySelected: { borderWidth: 3, borderColor: Palette.ink },
   selected: { padding: 14, borderRadius: Radius.md, backgroundColor: Palette.mist },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },

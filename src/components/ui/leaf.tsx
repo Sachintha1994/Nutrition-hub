@@ -1,7 +1,9 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedProps } from 'react-native-reanimated';
 import Svg, { Circle, ClipPath, Defs, G, Path } from 'react-native-svg';
 
+import { useProgress } from '@/components/ui/motion';
 import { Palette } from '@/constants/theme';
 
 /** A cut leaf: it runs off the left edge and ends in a blunt tip on the right. */
@@ -49,6 +51,28 @@ export function BananaLeaf({ height, children }: { height: number; children?: Re
   );
 }
 
+/** Part of a leaf, tucked into the top right corner of the band. */
+export function CornerLeaf() {
+  return (
+    <Svg style={styles.corner} pointerEvents="none" width={210} height={150} viewBox="0 0 210 150" aria-hidden>
+      <Path d="M28 -10 C40 60 100 124 230 138 V-10 Z" fill={Palette.leaf} fillOpacity={0.55} />
+      <Path d="M28 -10 C40 60 100 124 230 138 L230 96 C150 78 80 40 28 -10 Z" fill={Palette.leaf} fillOpacity={0.6} />
+      <Path
+        d="M70 24 L62 60 M96 41 L92 88 M124 57 L126 110 M154 71 L162 125 M186 84 L200 134 M70 24 L104 -6 M96 41 L142 -4 M124 57 L180 0 M154 71 L214 10"
+        stroke={Palette.band}
+        strokeOpacity={0.35}
+        strokeWidth={2}
+        fill="none"
+      />
+      <Path d="M28 -10 C80 40 150 78 230 96" stroke="#BFE0B4" strokeOpacity={0.7} strokeWidth={3.5} fill="none" />
+    </Svg>
+  );
+}
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+const styles = StyleSheet.create({ corner: { position: 'absolute', top: 0, right: 0 } });
+
 /** A white plate whose rim fills with turmeric as `progress` goes from 0 to 1. */
 export function Plate({
   size,
@@ -64,6 +88,8 @@ export function Plate({
   const p = Math.max(0, Math.min(1, progress || 0));
   const r = 88;
   const length = 2 * Math.PI * r;
+  const filled = useProgress(p);
+  const rim = useAnimatedProps(() => ({ strokeDashoffset: length * (1 - filled.value) }));
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg style={StyleSheet.absoluteFill} width={size} height={size} viewBox="0 0 200 206">
@@ -71,7 +97,8 @@ export function Plate({
         <Circle cx={100} cy={100} r={99} fill="#FFFFFF" />
         <Circle cx={100} cy={100} r={r} stroke="#E6EDE8" strokeWidth={13} fill="none" />
         {p > 0 && (
-          <Circle
+          <AnimatedCircle
+            animatedProps={rim}
             cx={100}
             cy={100}
             r={r}
@@ -79,7 +106,6 @@ export function Plate({
             strokeWidth={13}
             strokeLinecap="round"
             strokeDasharray={`${length} ${length}`}
-            strokeDashoffset={length * (1 - p)}
             transform="rotate(-90 100 100)"
             fill="none"
           />

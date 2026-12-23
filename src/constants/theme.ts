@@ -28,7 +28,10 @@ export const Palette = {
   paprikaSoft: '#FDE9DF',
   brinjal: '#6B3A7D',
   brinjalSoft: '#F0E6F4',
+  onTrack: '#27804B',
+  belowGoal: '#A5D6B5',
   water: '#1F78A8',
+  waterFill: '#A8D8EF',
   waterSoft: '#DFF0F8',
   danger: '#B3261E',
   dangerSoft: '#FBE6E4',
@@ -40,12 +43,16 @@ export const MacroColors = {
   fats: Palette.paprika,
 } as const;
 
+/** Each meal has its own dish, drawn in components/ui/food-art. */
 export const MealTypeStyle = {
-  breakfast: { icon: 'sunny', color: '#8A5B00', soft: Palette.turmericSoft, label: 'Breakfast' },
-  lunch: { icon: 'restaurant', color: Palette.band, soft: '#DDF0E3', label: 'Lunch' },
-  dinner: { icon: 'moon', color: Palette.brinjal, soft: Palette.brinjalSoft, label: 'Dinner' },
-  snack: { icon: 'nutrition', color: '#A9431A', soft: Palette.paprikaSoft, label: 'Snack' },
+  breakfast: { art: 'kiribath', label: 'Breakfast' },
+  lunch: { art: 'riceCurry', label: 'Lunch' },
+  dinner: { art: 'hopper', label: 'Dinner' },
+  snack: { art: 'banana', label: 'Snack' },
 } as const;
+
+/** Motion: short for feedback, long for progress. Reanimated skips it when the phone asks for less motion. */
+export const Motion = { short: 200, medium: 300, long: 500 } as const;
 
 /** Yaldevi, by the Sri Lankan type studio Mooniak. One family name per weight, loaded in _layout. */
 export const Fonts = {

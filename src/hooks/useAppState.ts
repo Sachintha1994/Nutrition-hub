@@ -10,6 +10,7 @@ import {
   getStreak,
   getTrackedDays,
   migrate,
+  restoreMeal,
   updateDay,
   updateProfile as applyProfile,
   type CalendarDay,
@@ -128,14 +129,18 @@ function useAppStateStore() {
       updateDay(s, key, (day) => ({ logs: day.logs.filter((meal) => meal.id !== logId) }))
     );
 
+  const undoDeleteMeal = (meal: MealLog, date: string) =>
+    commit((s) => updateDay(s, date, (day) => ({ logs: restoreMeal(day, meal) })));
+
   const addWater = (ml: number) =>
     commit((s, key) => updateDay(s, key, (day) => ({ waterLogged: day.waterLogged + ml })));
 
   const setWaterLevel = (glasses: number) =>
     commit((s, key) => updateDay(s, key, () => ({ waterLogged: glasses * 250 })));
 
-  const logCardio = () =>
-    commit((s, key) => updateDay(s, key, (day) => ({ activeBurn: day.activeBurn + 150 })));
+  /** Adds burned calories, or takes them away. Never goes below 0. */
+  const changeCardio = (kcal: number) =>
+    commit((s, key) => updateDay(s, key, (day) => ({ activeBurn: Math.max(0, day.activeBurn + kcal) })));
 
   const updateProfile = (profile: Partial<UserProfile>) =>
     commit((s, key) => applyProfile(s, key, profile));
@@ -191,9 +196,10 @@ function useAppStateStore() {
     loading,
     logMeal,
     deleteMeal,
+    undoDeleteMeal,
     addWater,
     setWaterLevel,
-    logCardio,
+    changeCardio,
     updateProfile,
     completeSetup,
     deleteAllData,

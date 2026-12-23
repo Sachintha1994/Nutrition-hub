@@ -12,6 +12,7 @@ import { useEffect } from 'react';
 import AppTabs from '@/components/app-tabs';
 import { SetupScreen } from '@/components/setup-screen';
 import { SplashOverlay } from '@/components/splash-overlay';
+import { ToastProvider } from '@/components/ui/toast';
 import { AppStateProvider } from '@/hooks/useAppState';
 
 SplashScreen.preventAutoHideAsync();
@@ -35,9 +36,11 @@ export default function TabLayout() {
   return (
     <AppStateProvider>
       <StatusBar style="light" />
-      <SplashOverlay />
-      <AppTabs />
+      <ToastProvider>
+        <AppTabs />
+      </ToastProvider>
       <SetupScreen />
+      <SplashOverlay />
     </AppStateProvider>
   );
 }
