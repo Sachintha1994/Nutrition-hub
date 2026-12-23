@@ -13,13 +13,14 @@ import {
   updateDay,
   updateProfile as applyProfile,
   type CalendarDay,
+  type CustomFood,
   type MealLog,
   type MealType,
   type StoredState,
   type UserProfile,
 } from '@/lib/dailyLog';
 
-export type { MealLog, UserProfile } from '@/lib/dailyLog';
+export type { CustomFood, MealLog, UserProfile } from '@/lib/dailyLog';
 
 const STORAGE_KEY = 'nutriscan_state';
 const CALENDAR_DAYS = 35;
@@ -35,6 +36,8 @@ export interface AppState {
   /** How many of those days the person has been using the app for. */
   trackedDays: number;
   streak: number;
+  /** Foods the person saved, newest first. */
+  customFoods: CustomFood[];
 }
 
 function useAppStateStore() {
@@ -137,6 +140,15 @@ function useAppStateStore() {
   const resetDailyLogs = () =>
     commit((s, key) => updateDay(s, key, () => ({ logs: [], waterLogged: 0, activeBurn: 0 })));
 
+  const addCustomFood = async (food: Omit<CustomFood, 'id'>): Promise<CustomFood> => {
+    const saved = { ...food, id: 'food_' + Date.now() };
+    await commit((s) => ({ ...s, customFoods: [saved, ...s.customFoods] }));
+    return saved;
+  };
+
+  const deleteCustomFood = (foodId: string) =>
+    commit((s) => ({ ...s, customFoods: s.customFoods.filter((food) => food.id !== foodId) }));
+
   const state = useMemo<AppState>(() => {
     const { logs, waterLogged, activeBurn } = getDay(stored, today);
     return {
@@ -147,6 +159,7 @@ function useAppStateStore() {
       calendar: getCalendar(stored, today, CALENDAR_DAYS),
       trackedDays: getTrackedDays(stored, today, CALENDAR_DAYS),
       streak: getStreak(stored, today),
+      customFoods: stored.customFoods,
     };
   }, [stored, today]);
 
@@ -160,6 +173,8 @@ function useAppStateStore() {
     logCardio,
     updateProfile,
     resetDailyLogs,
+    addCustomFood,
+    deleteCustomFood,
   };
 }
 

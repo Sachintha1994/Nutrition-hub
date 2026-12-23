@@ -7,6 +7,7 @@ declare module 'expo-router' {
     push: (href: Href) => void;
     replace: (href: Href) => void;
     back: () => void;
+    setParams: (params: Record<string, any>) => void;
   };
   
   export function useLocalSearchParams<T extends Record<string, string | string[]> = Record<string, string | string[]>>(): T;

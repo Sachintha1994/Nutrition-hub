@@ -38,9 +38,20 @@ export interface DayRecord {
   goalCalories: number;
 }
 
+/** A food the person saved. Values are for one serving. */
+export interface CustomFood {
+  id: string;
+  name: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fats: number;
+}
+
 export interface StoredState {
-  version: 2;
+  version: 3;
   userProfile: UserProfile;
+  customFoods: CustomFood[];
   /** Keyed by local date, YYYY-MM-DD. */
   days: Record<string, DayRecord>;
 }
@@ -68,8 +79,9 @@ export const DEFAULT_PROFILE: UserProfile = {
 };
 
 export const emptyState = (): StoredState => ({
-  version: 2,
+  version: 3,
   userProfile: { ...DEFAULT_PROFILE },
+  customFoods: [],
   days: {},
 });
 
@@ -164,14 +176,22 @@ export function getTrackedDays(state: StoredState, todayKey: string, max: number
   return Math.min(max, days + 1);
 }
 
-/** Reads saved data of any version. Version 1 kept one running list for all days. */
+/**
+ * Reads saved data of any version. Version 1 kept one running list for all days,
+ * and version 2 had no custom foods.
+ */
 export function migrate(saved: any, now: Date): StoredState {
   const userProfile: UserProfile = { ...DEFAULT_PROFILE, ...saved?.userProfile };
-  if (saved?.version === 2) {
-    return { version: 2, userProfile, days: saved.days ?? {} };
+  if (saved?.version >= 2) {
+    return {
+      version: 3,
+      userProfile,
+      customFoods: saved.customFoods ?? [],
+      days: saved.days ?? {},
+    };
   }
 
-  let state: StoredState = { version: 2, userProfile, days: {} };
+  let state: StoredState = { version: 3, userProfile, customFoods: [], days: {} };
   const lastLogged = saved?.lastLoggedDate ? new Date(saved.lastLoggedDate) : now;
   const fallbackKey = dayKey(Number.isNaN(lastLogged.getTime()) ? now : lastLogged);
 

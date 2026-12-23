@@ -26,7 +26,7 @@ export default function AppTabs() {
             <TabButton icon="home-outline">Hub</TabButton>
           </TabTrigger>
           <TabTrigger name="explore" href="/explore" asChild>
-            <TabButton icon="scan-outline">Scanner</TabButton>
+            <TabButton icon="add-circle-outline">Add Food</TabButton>
           </TabTrigger>
           <TabTrigger name="history" href="/history" asChild>
             <TabButton icon="time-outline">History</TabButton>
