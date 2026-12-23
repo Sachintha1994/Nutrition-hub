@@ -20,6 +20,7 @@ import {
   type StoredState,
   type UserProfile,
 } from '@/lib/dailyLog';
+import { listWeights, setWeight, type WeightEntry } from '@/lib/weight';
 
 export type { CustomFood, MealLog, UserProfile } from '@/lib/dailyLog';
 
@@ -42,6 +43,8 @@ export interface AppState {
   streak: number;
   /** Foods the person saved, newest first. */
   customFoods: CustomFood[];
+  /** Every logged weight, oldest first. */
+  weights: WeightEntry[];
 }
 
 function useAppStateStore() {
@@ -146,7 +149,15 @@ function useAppStateStore() {
     commit((s, key) => applyProfile(s, key, profile));
 
   const completeSetup = (profile: UserProfile) =>
-    commit((s, key) => ({ ...applyProfile(s, key, profile), setupDone: true }));
+    commit((s, key) => {
+      const next = { ...applyProfile(s, key, profile), setupDone: true };
+      return profile.weight ? setWeight(next, key, profile.weight) : next;
+    });
+
+  /** Saves the weight for one day, replacing what that day had. */
+  const logWeight = (date: string, kg: number) => commit((s) => setWeight(s, date, kg));
+
+  const deleteWeight = (date: string) => commit((s) => setWeight(s, date, null));
 
   /** Erases everything on the phone. Resolves to false if the storage could not be cleared. */
   const deleteAllData = async (): Promise<boolean> => {
@@ -188,6 +199,7 @@ function useAppStateStore() {
       trackedDays: getTrackedDays(stored, today, CALENDAR_DAYS),
       streak: getStreak(stored, today),
       customFoods: stored.customFoods,
+      weights: listWeights(stored),
     };
   }, [stored, today]);
 
@@ -202,6 +214,8 @@ function useAppStateStore() {
     changeCardio,
     updateProfile,
     completeSetup,
+    logWeight,
+    deleteWeight,
     deleteAllData,
     resetDailyLogs,
     addCustomFood,
