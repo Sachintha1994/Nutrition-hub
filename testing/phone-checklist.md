@@ -17,6 +17,7 @@ Do this on one iPhone and one Android phone with every build that goes to the st
 - [ ] Turn on airplane mode: everything still works
 - [ ] Leave the app open past midnight, or open it the next morning: the day starts at 0 and yesterday is in History
 - [ ] Tap + next to Dinner, log a food, and see it under Dinner
+- [ ] The next day, tap a food under the same meal on Today: it is logged at once with a tick, and Undo takes it away
 - [ ] Tap the goal on Today, change the calories, and save
 - [ ] Delete a meal on Today, then tap Undo: it comes back in the same place
 - [ ] Take water and cardio down with the minus buttons

@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { LogAgain } from '@/components/food/log-again';
 import { GoalsSheet } from '@/components/goals-sheet';
 import { FoodArt } from '@/components/ui/food-art';
 import { BandColumn, Bar, formatNumber, IconButton, Screen, Section } from '@/components/ui/kit';
@@ -302,6 +303,8 @@ function MealGroup({ type, first, isNext, logs, onAdd, onDelete }: MealGroupProp
           onPress={onAdd}
         />
       </View>
+      {/* Snacks have no set hour, so they are always offered. */}
+      {(isNext || type === 'snack') && <LogAgain type={type} limit={3} style={styles.again} />}
       {logs.map((meal) => (
         <View key={meal.id} style={styles.food}>
           <View style={{ flex: 1 }}>
@@ -347,6 +350,7 @@ const styles = StyleSheet.create({
   divided: { borderTopWidth: 1, borderTopColor: Palette.line },
   mealTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   food: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingLeft: 68 },
+  again: { paddingLeft: 68 },
   foodMacros: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12 },
   macroDot: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   dot: { width: 9, height: 9, borderRadius: 5 },

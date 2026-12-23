@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { CustomFoodForm } from '@/components/food/custom-food-form';
 import { FoodSheet, type LoggedFood, type Selection } from '@/components/food/food-sheet';
+import { LogAgain } from '@/components/food/log-again';
 import { BandColumn, Button, formatNumber, Screen, Section } from '@/components/ui/kit';
 import { FoodArt, type FoodArtName } from '@/components/ui/food-art';
 import { useToast } from '@/components/ui/toast';
@@ -12,7 +13,7 @@ import { Txt } from '@/components/ui/text';
 import { FOOD_PRESETS } from '@/constants/foods';
 import { Fonts, MealTypeStyle, Palette, Radius } from '@/constants/theme';
 import { useAppState } from '@/hooks/useAppState';
-import type { MealType } from '@/lib/dailyLog';
+import { mealTypeAt, type MealType } from '@/lib/dailyLog';
 import { searchFoods } from '@/lib/foodSearch';
 
 export default function AddFoodScreen() {
@@ -37,6 +38,7 @@ export default function AddFoodScreen() {
   const search = useDeferredValue(query.trim());
   const results = useMemo(() => searchFoods(search), [search]);
   const isSearching = search.length >= 2;
+  const againType = mealType ?? mealTypeAt(new Date().getHours());
   const myFoods = state.customFoods.filter((food) => food.name.toLowerCase().includes(search.toLowerCase()));
 
   const handleLog = async (food: LoggedFood) => {
@@ -102,6 +104,14 @@ export default function AddFoodScreen() {
   return (
     <>
       <Screen title="Add food" band={band}>
+        {!search && state.usualFoods[againType].length > 0 && (
+          <Section
+            title="Log again"
+            note={`One tap adds it to ${MealTypeStyle[againType].label.toLowerCase()}`}>
+            <LogAgain type={againType} keepLogged />
+          </Section>
+        )}
+
         {myFoods.length > 0 && (
           <Section title="My foods" note="Calories in one serving">
             <View>

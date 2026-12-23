@@ -110,6 +110,49 @@ export function restoreMeal(day: DayRecord, meal: MealLog): MealLog[] {
   return at < 0 ? [...day.logs, meal] : [...day.logs.slice(0, at), meal, ...day.logs.slice(at)];
 }
 
+/** How far back to look for foods the person eats often. */
+const USUAL_DAYS = 30;
+const MAX_USUAL = 6;
+
+/** The same food, whatever the case or spacing of its name. */
+export const foodKey = (name: string) => name.trim().toLowerCase();
+
+/**
+ * What the person usually has at each meal, most often first, as they last logged it.
+ * Today is left out so the order holds still while they are logging.
+ */
+export function getUsualFoods(state: StoredState, todayKey: string): Record<MealType, MealLog[]> {
+  const from = dayKey(dateFromKey(todayKey, -USUAL_DAYS));
+  const recentDays = Object.keys(state.days)
+    .filter((key) => key >= from && key < todayKey)
+    .sort()
+    .reverse();
+
+  const usualFor = (type: MealType) => {
+    const foods = new Map<string, { last: MealLog; days: Set<string> }>();
+    for (const key of recentDays) {
+      for (const meal of [...state.days[key].logs].reverse()) {
+        if (meal.type !== type) continue;
+        const food = foods.get(foodKey(meal.name)) ?? { last: meal, days: new Set<string>() };
+        food.days.add(key);
+        foods.set(foodKey(meal.name), food);
+      }
+    }
+    // The sort is stable, so foods eaten equally often stay newest first.
+    return [...foods.values()]
+      .sort((a, b) => b.days.size - a.days.size)
+      .slice(0, MAX_USUAL)
+      .map(({ last }) => last);
+  };
+
+  return {
+    breakfast: usualFor('breakfast'),
+    lunch: usualFor('lunch'),
+    dinner: usualFor('dinner'),
+    snack: usualFor('snack'),
+  };
+}
+
 /** Local calendar date as YYYY-MM-DD. toISOString() would give the UTC date. */
 export function dayKey(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, '0');
