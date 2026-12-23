@@ -22,10 +22,13 @@ import {
 
 export type { CustomFood, MealLog, UserProfile } from '@/lib/dailyLog';
 
+// The app's first name. Changing the key would lose what people have saved.
 const STORAGE_KEY = 'nutriscan_state';
 const CALENDAR_DAYS = 35;
 
 export interface AppState {
+  /** False until the person has set their own goals. */
+  setupDone: boolean;
   userProfile: UserProfile;
   /** Today's meals, water and cardio. */
   logs: MealLog[];
@@ -137,6 +140,25 @@ function useAppStateStore() {
   const updateProfile = (profile: Partial<UserProfile>) =>
     commit((s, key) => applyProfile(s, key, profile));
 
+  const completeSetup = (profile: UserProfile) =>
+    commit((s, key) => ({ ...applyProfile(s, key, profile), setupDone: true }));
+
+  /** Erases everything on the phone. Resolves to false if the storage could not be cleared. */
+  const deleteAllData = async (): Promise<boolean> => {
+    await loaded.current;
+    // Earlier saves finish first, so none of them can write the data back.
+    await lastSave.current;
+    try {
+      await AsyncStorage.removeItem(STORAGE_KEY);
+    } catch (e) {
+      console.error('Failed to delete storage state', e);
+      return false;
+    }
+    latest.current = emptyState();
+    setStored(latest.current);
+    return true;
+  };
+
   const resetDailyLogs = () =>
     commit((s, key) => updateDay(s, key, () => ({ logs: [], waterLogged: 0, activeBurn: 0 })));
 
@@ -152,6 +174,7 @@ function useAppStateStore() {
   const state = useMemo<AppState>(() => {
     const { logs, waterLogged, activeBurn } = getDay(stored, today);
     return {
+      setupDone: stored.setupDone,
       userProfile: stored.userProfile,
       logs,
       waterLogged,
@@ -172,6 +195,8 @@ function useAppStateStore() {
     setWaterLevel,
     logCardio,
     updateProfile,
+    completeSetup,
+    deleteAllData,
     resetDailyLogs,
     addCustomFood,
     deleteCustomFood,

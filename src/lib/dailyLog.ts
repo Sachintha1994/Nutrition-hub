@@ -22,8 +22,9 @@ export interface MealLog {
 export interface UserProfile {
   name: string;
   goalCalories: number;
-  weight: number;
-  targetWeight: number;
+  /** Kilograms, or null when the person didn't give it. */
+  weight: number | null;
+  targetWeight: number | null;
   dietType: 'balanced' | 'highprotein' | 'keto' | 'vegan';
   goalProtein: number;
   goalCarbs: number;
@@ -50,6 +51,8 @@ export interface CustomFood {
 
 export interface StoredState {
   version: 3;
+  /** False until the person has set their own goals. */
+  setupDone: boolean;
   userProfile: UserProfile;
   customFoods: CustomFood[];
   /** Keyed by local date, YYYY-MM-DD. */
@@ -68,18 +71,22 @@ export interface CalendarDay {
 const ON_TRACK_RATIO = 0.75;
 
 export const DEFAULT_PROFILE: UserProfile = {
-  name: 'Alex Carter',
+  name: '',
   goalCalories: 2000,
-  weight: 74,
-  targetWeight: 72,
+  weight: null,
+  targetWeight: null,
   dietType: 'balanced',
-  goalProtein: 130,
-  goalCarbs: 220,
-  goalFats: 65,
+  goalProtein: 125,
+  goalCarbs: 250,
+  goalFats: 56,
 };
+
+/** The sample profile that early builds started everyone with. */
+const DEMO_NAME = 'Alex Carter';
 
 export const emptyState = (): StoredState => ({
   version: 3,
+  setupDone: false,
   userProfile: { ...DEFAULT_PROFILE },
   customFoods: [],
   days: {},
@@ -181,17 +188,20 @@ export function getTrackedDays(state: StoredState, todayKey: string, max: number
  * and version 2 had no custom foods.
  */
 export function migrate(saved: any, now: Date): StoredState {
-  const userProfile: UserProfile = { ...DEFAULT_PROFILE, ...saved?.userProfile };
+  const isDemo = !saved?.userProfile || saved.userProfile.name === DEMO_NAME;
+  const userProfile: UserProfile = { ...DEFAULT_PROFILE, ...(isDemo ? null : saved.userProfile) };
+  const setupDone: boolean = saved?.setupDone ?? !isDemo;
   if (saved?.version >= 2) {
     return {
       version: 3,
+      setupDone,
       userProfile,
       customFoods: saved.customFoods ?? [],
       days: saved.days ?? {},
     };
   }
 
-  let state: StoredState = { version: 3, userProfile, customFoods: [], days: {} };
+  let state: StoredState = { version: 3, setupDone, userProfile, customFoods: [], days: {} };
   const lastLogged = saved?.lastLoggedDate ? new Date(saved.lastLoggedDate) : now;
   const fallbackKey = dayKey(Number.isNaN(lastLogged.getTime()) ? now : lastLogged);
 

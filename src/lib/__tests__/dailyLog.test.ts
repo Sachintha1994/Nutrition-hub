@@ -125,7 +125,7 @@ describe('migrate', () => {
     expect(getCalendar(state, '2026-12-23', 4).map((d) => d.calories)).toEqual([0, 600, 700, 0]);
     expect(getDay(state, '2026-12-22')).toMatchObject({ waterLogged: 750, activeBurn: 150 });
     expect(getDay(state, '2026-12-23').waterLogged).toBe(0);
-    expect(state.userProfile).toMatchObject({ name: 'Sam', goalCalories: 1800, goalProtein: 130 });
+    expect(state.userProfile).toMatchObject({ name: 'Sam', goalCalories: 1800, goalProtein: 125 });
   });
 
   test('version 2 data gains an empty custom food list', () => {
@@ -138,4 +138,17 @@ describe('migrate', () => {
     const state = { ...withMeals({ '2026-12-22': 500 }), customFoods: [food] };
     expect(migrate(JSON.parse(JSON.stringify(state)), now)).toEqual(state);
   });
+});
+
+test('the old sample profile is dropped and setup is asked for', () => {
+  const old = migrate({ version: 3, userProfile: { name: 'Alex Carter', weight: 74 }, days: {} }, new Date());
+  expect(old).toMatchObject({ setupDone: false, userProfile: { name: '', weight: null } });
+
+  const own = migrate({ version: 3, userProfile: { name: 'Nimal', weight: 70 }, days: {} }, new Date());
+  expect(own).toMatchObject({ setupDone: true, userProfile: { name: 'Nimal', weight: 70 } });
+});
+
+test('a finished setup without a name stays finished', () => {
+  const saved = { ...emptyState(), setupDone: true };
+  expect(migrate(JSON.parse(JSON.stringify(saved)), new Date()).setupDone).toBe(true);
 });
