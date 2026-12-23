@@ -444,7 +444,7 @@ export default function HomeScreen() {
 
   const presets = (
     <View>
-      <SectionHeader title="Quick Food Presets" subtitle="Tap to run an instant AI scan" />
+      <SectionHeader title="Quick Meals" subtitle="Tap to adjust portions and log" />
       {isTablet ? (
         <View style={styles.wrapGrid}>{FOOD_PRESETS.map(presetCard)}</View>
       ) : (
@@ -554,7 +554,7 @@ export default function HomeScreen() {
             <IconBadge icon="restaurant-outline" color={Palette.textSecondary} size={52} />
             <Text style={[styles.cardTitle, { fontSize: fs(16), marginTop: 10 }]}>No meals logged yet</Text>
             <Text style={[styles.mutedText, { fontSize: fs(12), textAlign: 'center' }]}>
-              Head to the Scanner tab to analyze your first meal.
+              Search for a food in the Add Food tab to log your first meal.
             </Text>
           </GlassCard>
         ) : (

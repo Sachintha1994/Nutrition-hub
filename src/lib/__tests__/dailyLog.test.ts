@@ -128,8 +128,14 @@ describe('migrate', () => {
     expect(state.userProfile).toMatchObject({ name: 'Sam', goalCalories: 1800, goalProtein: 130 });
   });
 
-  test('version 2 data comes back unchanged', () => {
-    const state = withMeals({ '2026-12-22': 500 });
+  test('version 2 data gains an empty custom food list', () => {
+    const { customFoods, ...rest } = withMeals({ '2026-12-22': 500 });
+    expect(migrate({ ...rest, version: 2 }, now)).toEqual({ ...rest, customFoods: [] });
+  });
+
+  test('current data comes back unchanged', () => {
+    const food = { id: 'food_1', name: 'Kiribath', calories: 200, protein: 4, carbs: 35, fats: 5 };
+    const state = { ...withMeals({ '2026-12-22': 500 }), customFoods: [food] };
     expect(migrate(JSON.parse(JSON.stringify(state)), now)).toEqual(state);
   });
 });
