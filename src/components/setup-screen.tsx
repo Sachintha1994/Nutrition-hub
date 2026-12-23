@@ -1,21 +1,24 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DietPicker } from '@/components/diet-picker';
-import { formStyles } from '@/components/food/styles';
-import { GlassCard, GradientButton } from '@/components/ui/kit';
+import { Button, Field } from '@/components/ui/kit';
+import { BananaLeaf, Plate } from '@/components/ui/leaf';
+import { LeafDishes } from '@/components/ui/leaf-dishes';
+import { Txt } from '@/components/ui/text';
 import { APP_NAME, HEALTH_NOTE } from '@/constants/app';
-import { Palette } from '@/constants/theme';
-import { useResponsive } from '@/hooks/use-responsive';
+import { Palette, Radius } from '@/constants/theme';
 import { useAppState } from '@/hooks/useAppState';
 import { fieldHint, macrosFor, parseField, type DietType, type NumberField } from '@/lib/profile';
 
-const NUMBERS: { key: Extract<NumberField, 'goalCalories' | 'weight' | 'targetWeight'>; label: string }[] = [
-  { key: 'goalCalories', label: 'Daily calorie goal (kcal)' },
-  { key: 'weight', label: 'Current weight (kg), optional' },
-  { key: 'targetWeight', label: 'Target weight (kg), optional' },
-];
+const NUMBERS = [
+  { key: 'goalCalories', label: 'Calories a day', unit: 'kcal' },
+  { key: 'weight', label: 'Weight now, optional', unit: 'kg' },
+  { key: 'targetWeight', label: 'Target weight, optional', unit: 'kg' },
+] as const;
+
+const COLUMN = { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 20 } as const;
 
 /** Shown over the app until the person has set their goals. */
 export function SetupScreen() {
@@ -31,7 +34,6 @@ export function SetupScreen() {
 
 function SetupForm() {
   const { completeSetup } = useAppState();
-  const { fs } = useResponsive();
   const insets = useSafeAreaInsets();
   const [name, setName] = useState('');
   const [values, setValues] = useState({ goalCalories: '2000', weight: '', targetWeight: '' });
@@ -55,64 +57,62 @@ function SetupForm() {
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: Palette.bg }}
+      style={{ flex: 1, backgroundColor: Palette.paper }}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView
+        bounces={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          paddingTop: insets.top + 28,
-          paddingBottom: insets.bottom + 28,
-          paddingHorizontal: 20,
-          gap: 18,
-          width: '100%',
-          maxWidth: 560,
-          alignSelf: 'center',
-        }}>
-        <View style={{ gap: 6 }}>
-          <Text style={[formStyles.title, { fontSize: fs(28) }]}>Welcome to {APP_NAME}</Text>
-          <Text style={[formStyles.hint, { fontSize: fs(14) }]}>
-            Set your daily goals. You can change them later in Goals. Everything stays on your phone.
-          </Text>
+        contentInsetAdjustmentBehavior="never"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 28 }}>
+        <View style={{ backgroundColor: Palette.band, paddingTop: insets.top + 20, paddingBottom: 24, gap: 16 }}>
+          <BananaLeaf height={190}>
+            <LeafDishes types={['breakfast', 'lunch', 'dinner', 'snack']} size={56} />
+            <Plate size={156} progress={0.7}>
+              <Txt variant="heading">{APP_NAME}</Txt>
+            </Plate>
+          </BananaLeaf>
+          <View style={[COLUMN, { gap: 6 }]}>
+            <Txt variant="title" color={Palette.onBand} accessibilityRole="header">
+              Set your daily goals
+            </Txt>
+            <Txt color={Palette.onBandMuted}>
+              You can change them later in Settings. Everything stays on your phone.
+            </Txt>
+          </View>
         </View>
 
-        <View style={{ gap: 6 }}>
-          <Text style={formStyles.hint}>Name, optional</Text>
-          <TextInput
-            nativeID="setup-name"
-            style={formStyles.input}
-            accessibilityLabel="Name, optional"
+        <View style={[COLUMN, { paddingTop: 24, gap: 20 }]}>
+          <Field
+            id="setup-name"
+            label="Name, optional"
             autoComplete="name"
             maxLength={40}
             value={name}
             onChangeText={setName}
           />
-        </View>
-        {NUMBERS.map(({ key, label }) => (
-          <View key={key} style={{ gap: 6 }}>
-            <Text style={formStyles.hint}>{label}</Text>
-            <TextInput
-              nativeID={`setup-${key}`}
-              style={[formStyles.input, wrong === key && { borderColor: Palette.red }]}
-              accessibilityLabel={label}
+          {NUMBERS.map(({ key, label, unit }) => (
+            <Field
+              key={key}
+              id={`setup-${key}`}
+              label={label}
+              unit={unit}
               keyboardType="decimal-pad"
               value={values[key]}
+              error={wrong === key ? fieldHint(key) : undefined}
               onChangeText={(text) => setValues((current) => ({ ...current, [key]: text }))}
             />
-            {wrong === key && <Text style={formStyles.error}>{fieldHint(key)}.</Text>}
+          ))}
+
+          <View style={{ gap: 8 }}>
+            <Txt variant="strong">Diet</Txt>
+            <DietPicker value={diet} onChange={setDiet} />
           </View>
-        ))}
 
-        <View style={{ gap: 10 }}>
-          <Text style={formStyles.sectionTitle}>Diet</Text>
-          <DietPicker value={diet} onChange={setDiet} />
+          <View style={{ padding: 18, borderRadius: Radius.lg, backgroundColor: Palette.turmericSoft }}>
+            <Txt>{HEALTH_NOTE} If you are not sure about your calorie goal, ask them first.</Txt>
+          </View>
+          <Button id="finish-setup" label="Start" onPress={start} />
         </View>
-
-        <GlassCard>
-          <Text style={[formStyles.hint, { lineHeight: 18 }]}>
-            {HEALTH_NOTE} If you are not sure about your calorie goal, ask them first.
-          </Text>
-        </GlassCard>
-        <GradientButton id="finish-setup" label="Start" icon="checkmark" size="lg" onPress={start} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

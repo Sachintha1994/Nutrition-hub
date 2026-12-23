@@ -1,133 +1,146 @@
-import React, { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
+import React, { useState } from 'react';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { ConfirmButton } from '@/components/confirm-button';
+import { DIETS } from '@/components/diet-picker';
 import { BottomSheet } from '@/components/food/bottom-sheet';
-import { formStyles } from '@/components/food/styles';
-import { GlassCard, GradientButton, ScreenBackground, ScreenHeader, SectionHeader } from '@/components/ui/kit';
+import { GoalsSheet } from '@/components/goals-sheet';
+import { Button, ErrorText, formatNumber, Screen, Section } from '@/components/ui/kit';
+import { Txt } from '@/components/ui/text';
 import { APP_NAME, FOOD_DATA_NOTE, HEALTH_NOTE } from '@/constants/app';
-import { BottomTabInset, Palette } from '@/constants/theme';
+import { Palette, Radius } from '@/constants/theme';
 import policy from '@/data/privacyPolicy.json';
-import { useResponsive } from '@/hooks/use-responsive';
 import { useAppState } from '@/hooks/useAppState';
 
 export default function SettingsScreen() {
-  const { resetDailyLogs, deleteAllData } = useAppState();
-  const { gutter, maxWidth } = useResponsive();
+  const { state, resetDailyLogs, deleteAllData } = useAppState();
+  const [goalsOpen, setGoalsOpen] = useState(false);
   const [policyOpen, setPolicyOpen] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
 
+  const { goalCalories, goalProtein, goalCarbs, goalFats, dietType, weight, targetWeight } = state.userProfile;
+
   return (
-    <View style={{ flex: 1, backgroundColor: Palette.bg }}>
-      <ScreenBackground />
-      <SafeAreaView style={{ flex: 1 }} edges={['top', 'left', 'right']}>
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            width: '100%',
-            maxWidth,
-            alignSelf: 'center',
-            paddingHorizontal: gutter,
-            paddingBottom: BottomTabInset + 40,
-            gap: 22,
-          }}>
-          <ScreenHeader eyebrow={APP_NAME} title="Settings" icon="settings" />
-
+    <>
+      <Screen title="Settings">
+        <Section title="Your goals">
           <View>
-            <SectionHeader title="Privacy" />
-            <GlassCard style={{ gap: 14 }}>
-              <Text style={styles.body}>{policy.sections[0].body[0]}</Text>
-              <GradientButton
-                id="open-privacy"
-                label="Read the privacy policy"
-                icon="shield-checkmark-outline"
-                variant="ghost"
-                onPress={() => setPolicyOpen(true)}
-              />
-            </GlassCard>
+            <GoalRow label="Calories a day" value={`${formatNumber(goalCalories)} kcal`} />
+            <GoalRow label="Diet" value={DIETS.find((diet) => diet.value === dietType)?.label ?? ''} />
+            <GoalRow label="Protein, carbs, fats" value={`${goalProtein}, ${goalCarbs}, ${goalFats} g`} />
+            <GoalRow label="Weight now" value={weight ? `${weight} kg` : 'Not set'} />
+            <GoalRow label="Target weight" value={targetWeight ? `${targetWeight} kg` : 'Not set'} />
+            {weight && targetWeight ? (
+              <GoalRow label="To go" value={`${Math.abs(weight - targetWeight).toFixed(1)} kg`} />
+            ) : null}
           </View>
+          <Button id="open-goals" label="Change goals" icon="pencil" onPress={() => setGoalsOpen(true)} />
+        </Section>
 
-          <View>
-            <SectionHeader title="Your data" />
-            <GlassCard style={{ gap: 14 }}>
-              <ConfirmButton
-                id="reset-daily"
-                label="Clear today"
-                icon="refresh"
-                question="Clear the meals, water and cardio you logged today?"
-                confirmLabel="Clear today"
-                onConfirm={resetDailyLogs}
-              />
-              <ConfirmButton
-                id="delete-all"
-                label="Delete all my data"
-                icon="trash-outline"
-                question="Delete your profile, goals, history and saved foods from this phone? This cannot be undone."
-                confirmLabel="Delete all"
-                onConfirm={async () => setDeleteFailed(!(await deleteAllData()))}
-              />
-              {deleteFailed && (
-                <Text style={formStyles.error}>Your data could not be deleted. Please try again.</Text>
-              )}
-            </GlassCard>
-          </View>
+        <Section title="Privacy">
+          <Txt>{policy.sections[0].body[0]}</Txt>
+          <Pressable
+            nativeID="open-privacy"
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.link, pressed && { opacity: 0.7 }]}
+            onPress={() => setPolicyOpen(true)}>
+            <Txt variant="strong" color={Palette.band} style={{ flex: 1 }}>
+              Read the privacy policy
+            </Txt>
+            <Ionicons name="chevron-forward" size={20} color={Palette.band} />
+          </Pressable>
+        </Section>
 
-          <View>
-            <SectionHeader title="Health note" />
-            <GlassCard>
-              <Text style={styles.body}>{HEALTH_NOTE}</Text>
-            </GlassCard>
-          </View>
+        <View style={styles.health}>
+          <Txt variant="heading" accessibilityRole="header">
+            Health note
+          </Txt>
+          <Txt>{HEALTH_NOTE}</Txt>
+        </View>
 
-          <View>
-            <SectionHeader title="About" />
-            <GlassCard style={{ gap: 10 }}>
-              <Text style={styles.body}>{FOOD_DATA_NOTE}</Text>
-              <Text style={formStyles.hint}>
-                {APP_NAME} {Constants.expoConfig?.version}
-              </Text>
-            </GlassCard>
-          </View>
-        </ScrollView>
-      </SafeAreaView>
+        <Section title="Your data">
+          <ConfirmButton
+            id="reset-daily"
+            label="Clear today"
+            icon="refresh"
+            question="Clear the meals, water and cardio you logged today?"
+            confirmLabel="Clear today"
+            onConfirm={resetDailyLogs}
+          />
+          <ConfirmButton
+            id="delete-all"
+            label="Delete all my data"
+            icon="trash-outline"
+            question="Delete your profile, goals, history and saved foods from this phone? This cannot be undone."
+            confirmLabel="Delete all"
+            onConfirm={async () => setDeleteFailed(!(await deleteAllData()))}
+          />
+          {deleteFailed && <ErrorText>Your data could not be deleted. Please try again.</ErrorText>}
+        </Section>
 
+        <Section title="About">
+          <Txt>{FOOD_DATA_NOTE}</Txt>
+          <Txt variant="small" color={Palette.inkMuted}>
+            {APP_NAME} {Constants.expoConfig?.version}
+          </Txt>
+        </Section>
+      </Screen>
+
+      {goalsOpen && <GoalsSheet onClose={() => setGoalsOpen(false)} />}
       {policyOpen && <PrivacySheet onClose={() => setPolicyOpen(false)} />}
+    </>
+  );
+}
+
+function GoalRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.goalRow}>
+      <Txt color={Palette.inkMuted}>{label}</Txt>
+      <Txt variant="strong" style={{ flexShrink: 1, textAlign: 'right' }}>
+        {value}
+      </Txt>
     </View>
   );
 }
 
 function PrivacySheet({ onClose }: { onClose: () => void }) {
-  const { fs } = useResponsive();
   return (
-    <BottomSheet onClose={onClose}>
-      <View style={formStyles.row}>
-        <Text style={[formStyles.title, { flex: 1, fontSize: fs(22) }]}>{policy.title}</Text>
-        <Pressable style={formStyles.closeButton} hitSlop={8} onPress={onClose} accessibilityLabel="Close">
-          <Ionicons name="close" size={20} color={Palette.text} />
-        </Pressable>
-      </View>
-      <Text style={formStyles.hint}>Last updated: {policy.updated}</Text>
+    <BottomSheet title={policy.title} note={`Last updated: ${policy.updated}`} onClose={onClose}>
       {policy.sections.map((section) => (
         <View key={section.title} style={{ gap: 6 }}>
-          <Text style={formStyles.sectionTitle}>{section.title}</Text>
+          <Txt variant="strong">{section.title}</Txt>
           {section.body.map((text) => (
-            <Text key={text} style={styles.body}>
-              {text}
-            </Text>
+            <Txt key={text}>{text}</Txt>
           ))}
         </View>
       ))}
       <Pressable accessibilityRole="link" onPress={() => Linking.openURL(policy.contactUrl)}>
-        <Text style={styles.link}>{policy.contactUrl}</Text>
+        <Txt variant="strong" color={Palette.water}>
+          {policy.contactUrl}
+        </Txt>
       </Pressable>
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { color: Palette.textSecondary, fontSize: 14, fontWeight: '500', lineHeight: 21 },
-  link: { color: Palette.emerald, fontSize: 14, fontWeight: '700' },
+  goalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 16,
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: Palette.line,
+  },
+  link: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 50,
+    paddingHorizontal: 16,
+    borderRadius: Radius.md,
+    backgroundColor: Palette.mist,
+  },
+  health: { gap: 8, padding: 18, borderRadius: Radius.lg, backgroundColor: Palette.turmericSoft },
 });

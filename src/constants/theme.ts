@@ -1,126 +1,73 @@
 /**
- * KemaLog Design System
- * Curated for a luxury, modern fitness health experience:
- * Deep obsidian/graphite dark mode with refined luminance ratios,
- * consistent glass elevation, high legibility, and harmonious color harmonies.
+ * The KemaLog look: a rice-and-curry lunch on a banana leaf.
+ * Leaf green leads, white is the plate and the page, turmeric marks progress.
  */
 
-import '@/global.css';
 import { Platform } from 'react-native';
 
 export const Palette = {
-  // Foundation Surfaces (Dark Luxury Obsidian)
-  bg: '#090D16',            // Base canvas: deep midnight obsidian
-  bgElevated: '#111726',    // Higher elevation surface
-  bgSubtle: '#161F33',      // Subtle pill/item backings
-  sheet: '#0F1523',         // Slide-up sheet base
-  
-  // Refined Translucent Card Surfaces
-  card: 'rgba(21, 28, 44, 0.72)',
-  cardGlass: 'rgba(255, 255, 255, 0.04)',
-  cardHover: 'rgba(255, 255, 255, 0.07)',
-  cardActive: 'rgba(255, 255, 255, 0.10)',
-  
-  // Precision Borders
-  border: 'rgba(255, 255, 255, 0.08)',
-  borderLight: 'rgba(255, 255, 255, 0.05)',
-  borderStrong: 'rgba(255, 255, 255, 0.16)',
+  // The green band at the top of every screen
+  band: '#0F4A35',
+  bandDeep: '#0A3A29',
+  leaf: '#2F8F57',
+  leafLight: '#4BA76C',
+  onBand: '#FFFFFF',
+  onBandMuted: '#BFDCCB',
 
-  // Typography Hierarchy (WCAG AAA contrast aligned)
-  text: '#F8FAFC',          // Primary: pure crisp white
-  textSecondary: '#94A3B8', // Secondary: slate 400
-  textMuted: '#7C8BA1',     // Tertiary/muted: light enough to read on cards
+  // The page
+  paper: '#FFFFFF',
+  mist: '#EFF5F0',
+  line: '#DCE6DF',
+  ink: '#14261D',
+  inkMuted: '#55665C',
 
-  // Cohesive Accent Harmonies
-  emerald: '#10B981',       // Health / Primary Calories (Emerald 500)
-  cyan: '#06B6D4',          // Protein / Fluid Focus (Cyan 500)
-  blue: '#3B82F6',          // Analytics / Information (Blue 500)
-  violet: '#8B5CF6',        // Dinner / Premium Accent (Violet 500)
-  pink: '#EC4899',          // Fats / Highlight (Pink 500)
-  amber: '#F59E0B',         // Carbs / Energy (Amber 500)
-  orange: '#F97316',        // Cardio / Activity Burn (Orange 500)
-  red: '#EF4444',           // Danger / Delete (Red 500)
+  // Spices and water
+  turmeric: '#F6B91A',
+  turmericSoft: '#FEF1CB',
+  paprika: '#DE622B',
+  paprikaSoft: '#FDE9DF',
+  brinjal: '#6B3A7D',
+  brinjalSoft: '#F0E6F4',
+  onTrack: '#27804B',
+  belowGoal: '#A5D6B5',
+  water: '#1F78A8',
+  waterFill: '#A8D8EF',
+  waterSoft: '#DFF0F8',
+  danger: '#B3261E',
+  dangerSoft: '#FBE6E4',
 } as const;
 
-export const Gradients = {
-  // Vibrant, unified brand gradients
-  primary: ['#10B981', '#06B6D4'], // Emerald to Cyan (Health & Freshness)
-  heroRing: ['#10B981', '#06B6D4', '#3B82F6'],
-  violet: ['#8B5CF6', '#EC4899'],  // Violet to Pink
-  cool: ['#3B82F6', '#8B5CF6'],    // Blue to Violet
-  fire: ['#F97316', '#EF4444'],    // Orange to Red (Burn & Cardio)
-  ocean: ['#06B6D4', '#3B82F6'],   // Cyan to Blue (Hydration)
-  cardGlow: ['rgba(16, 185, 129, 0.12)', 'rgba(6, 182, 212, 0.02)'],
-} as const;
-
-/** Macro colour coding strictly unified across all dashboards & screens */
 export const MacroColors = {
-  calories: Palette.emerald,
-  protein: Palette.cyan,
-  carbs: Palette.amber,
-  fats: Palette.pink,
+  protein: Palette.brinjal,
+  carbs: Palette.turmeric,
+  fats: Palette.paprika,
 } as const;
 
+/** Each meal has its own dish, drawn in components/ui/food-art. */
 export const MealTypeStyle = {
-  breakfast: { icon: 'cafe', color: Palette.amber, label: 'Breakfast' },
-  lunch: { icon: 'fast-food', color: Palette.cyan, label: 'Lunch' },
-  dinner: { icon: 'restaurant', color: Palette.violet, label: 'Dinner' },
-  snack: { icon: 'nutrition', color: Palette.emerald, label: 'Snack' },
+  breakfast: { art: 'kiribath', label: 'Breakfast' },
+  lunch: { art: 'riceCurry', label: 'Lunch' },
+  dinner: { art: 'hopper', label: 'Dinner' },
+  snack: { art: 'banana', label: 'Snack' },
 } as const;
 
-const darkTokens = {
-  text: Palette.text,
-  background: Palette.bg,
-  backgroundElement: Palette.bgElevated,
-  backgroundSelected: Palette.bgSubtle,
-  textSecondary: Palette.textSecondary,
-};
+/** Motion: short for feedback, long for progress. Reanimated skips it when the phone asks for less motion. */
+export const Motion = { short: 200, medium: 300, long: 500 } as const;
 
-export const Colors = {
-  light: darkTokens,
-  dark: darkTokens,
-} as const;
-
-export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
-
-export const Fonts = Platform.select({
-  ios: {
-    sans: 'system-ui',
-    serif: 'ui-serif',
-    rounded: 'ui-rounded',
-    mono: 'ui-monospace',
-  },
-  default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
-  },
-  web: {
-    sans: 'var(--font-display)',
-    serif: 'var(--font-serif)',
-    rounded: 'var(--font-rounded)',
-    mono: 'var(--font-mono)',
-  },
-});
-
-export const Spacing = {
-  half: 2,
-  one: 4,
-  two: 8,
-  three: 16,
-  four: 24,
-  five: 32,
-  six: 64,
+/** Yaldevi, by the Sri Lankan type studio Mooniak. One family name per weight, loaded in _layout. */
+export const Fonts = {
+  regular: 'Yaldevi_400Regular',
+  medium: 'Yaldevi_500Medium',
+  semibold: 'Yaldevi_600SemiBold',
+  bold: 'Yaldevi_700Bold',
 } as const;
 
 export const Radius = {
-  sm: 10,
+  sm: 12,
   md: 16,
-  lg: 22,
-  xl: 28,
+  lg: 24,
   pill: 999,
 } as const;
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
-export const MaxContentWidth = 840;
+/** Space the tab bar takes at the bottom of a screen. */
+export const BottomTabInset = Platform.select({ ios: 50, android: 80, web: 72 }) ?? 0;

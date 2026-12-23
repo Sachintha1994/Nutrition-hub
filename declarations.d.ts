@@ -40,31 +40,3 @@ declare module 'expo-router/unstable-native-tabs' {
   const content: any;
   export default content;
 }
-
-declare module 'react-native-reanimated' {
-  export class Keyframe {
-    constructor(definitions: Record<string, any>);
-    duration(durationMs: number): Keyframe;
-    withCallback(callback: (finished: boolean) => void): Keyframe;
-  }
-  
-  export namespace Easing {
-    export function elastic(x: number): any;
-  }
-  
-  export const FadeIn: any;
-  export const FadeInUp: any;
-  export const FadeInDown: any;
-  export const ZoomIn: any;
-  
-  const Animated: {
-    View: any;
-    Text: any;
-    Image: any;
-    ScrollView: any;
-  };
-  
-  export default Animated;
-}
-
-declare module '*.css';

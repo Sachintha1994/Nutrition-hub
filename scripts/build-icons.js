@@ -5,22 +5,20 @@
 const path = require('path');
 const { chromium } = require('playwright');
 
-const BACKGROUND = '#090D16';
+const BACKGROUND = '#0F4A35';
 const OUT = path.join(__dirname, '../assets/images');
 
 /** A progress ring around a leaf, in a 100 x 100 box. */
 const mark = (mono) => {
-  const paint = mono ? '#ffffff' : 'url(#g)';
+  const ring = mono ? '#ffffff' : '#F6B91A';
+  const leaf = mono ? '#ffffff' : '#4BA76C';
   return `
-  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#10B981"/><stop offset="1" stop-color="#06B6D4"/>
-  </linearGradient></defs>
   <circle cx="50" cy="50" r="40" fill="none" stroke="#ffffff" stroke-opacity="${mono ? 0.35 : 0.12}" stroke-width="10"/>
-  <circle cx="50" cy="50" r="40" fill="none" stroke="${paint}" stroke-width="10" stroke-linecap="round"
+  <circle cx="50" cy="50" r="40" fill="none" stroke="${ring}" stroke-width="10" stroke-linecap="round"
     stroke-dasharray="188 252" transform="rotate(-90 50 50)"/>
   <mask id="vein"><rect width="100" height="100" fill="#fff"/>
     <path d="M30 72 C38 58 46 50 57 43" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round"/></mask>
-  <path d="M33 65 C29 43 43 31 69 32 C70 57 57 71 37 67 Z" fill="${paint}" mask="url(#vein)"/>`;
+  <path d="M33 65 C29 43 43 31 69 32 C70 57 57 71 37 67 Z" fill="${leaf}" mask="url(#vein)"/>`;
 };
 
 const images = [

@@ -92,6 +92,21 @@ export const emptyState = (): StoredState => ({
   days: {},
 });
 
+/** The meal people usually eat at this hour. */
+export function mealTypeAt(hour: number): MealType {
+  if (hour < 11) return 'breakfast';
+  if (hour < 16) return 'lunch';
+  if (hour < 21) return 'dinner';
+  return 'snack';
+}
+
+/** Puts a deleted meal back in its old place. Ids hold the time it was logged. */
+export function restoreMeal(day: DayRecord, meal: MealLog): MealLog[] {
+  if (day.logs.some((other) => other.id === meal.id)) return day.logs;
+  const at = day.logs.findIndex((other) => other.id > meal.id);
+  return at < 0 ? [...day.logs, meal] : [...day.logs.slice(0, at), meal, ...day.logs.slice(at)];
+}
+
 /** Local calendar date as YYYY-MM-DD. toISOString() would give the UTC date. */
 export function dayKey(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, '0');

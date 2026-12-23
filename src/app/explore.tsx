@@ -1,35 +1,38 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { CustomFoodForm } from '@/components/food/custom-food-form';
 import { FoodSheet, type LoggedFood, type Selection } from '@/components/food/food-sheet';
-import { GradientButton, ScreenBackground, ScreenHeader, SectionHeader } from '@/components/ui/kit';
+import { BandColumn, Button, formatNumber, Screen, Section } from '@/components/ui/kit';
+import { FoodArt, type FoodArtName } from '@/components/ui/food-art';
+import { useToast } from '@/components/ui/toast';
+import { Txt } from '@/components/ui/text';
 import { FOOD_PRESETS } from '@/constants/foods';
-import { BottomTabInset, Gradients, Palette, Radius } from '@/constants/theme';
-import { useResponsive } from '@/hooks/use-responsive';
+import { Fonts, MealTypeStyle, Palette, Radius } from '@/constants/theme';
 import { useAppState } from '@/hooks/useAppState';
+import type { MealType } from '@/lib/dailyLog';
 import { searchFoods } from '@/lib/foodSearch';
 
 export default function AddFoodScreen() {
   const { state, logMeal, addCustomFood, deleteCustomFood } = useAppState();
-  const { gutter, maxWidth } = useResponsive();
   const router = useRouter();
-  const { presetId } = useLocalSearchParams<{ presetId?: string }>();
+  const toast = useToast();
+  const params = useLocalSearchParams<{ mealType?: string }>();
 
   const [query, setQuery] = useState('');
+  const [mealType, setMealType] = useState<MealType | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
 
-  // The Hub opens this screen with a quick meal. Clear it so the same one can be tapped again.
+  // Today opens this screen for one meal. Clear it so the same one can be tapped again.
   useEffect(() => {
-    if (!presetId) return;
-    const meal = FOOD_PRESETS.find((item) => item.id === presetId);
-    if (meal) setSelection({ kind: 'meal', food: meal });
-    router.setParams({ presetId: undefined });
-  }, [presetId, router]);
+    if (!params.mealType) return;
+    if (params.mealType in MealTypeStyle) setMealType(params.mealType as MealType);
+    router.setParams({ mealType: undefined });
+  }, [params.mealType, router]);
 
   const search = useDeferredValue(query.trim());
   const results = useMemo(() => searchFoods(search), [search]);
@@ -39,6 +42,7 @@ export default function AddFoodScreen() {
   const handleLog = async (food: LoggedFood) => {
     setSelection(null);
     setQuery('');
+    setMealType(null);
     await logMeal(
       food.name,
       food.category,
@@ -50,73 +54,76 @@ export default function AddFoodScreen() {
       food.mealType
     );
     router.push('/');
+    toast({ text: `Added to ${MealTypeStyle[food.mealType].label.toLowerCase()}` });
   };
 
-  const createButton = (
-    <GradientButton
-      id="create-food"
-      label={isSearching ? `Create "${search}"` : 'Create a food'}
-      icon="create-outline"
-      variant="ghost"
-      onPress={() => setIsCreating(true)}
-    />
+  const band = (
+    <BandColumn style={{ gap: 12 }}>
+      <View style={[styles.searchBox, searchFocused && { borderColor: Palette.turmeric }]}>
+        <Ionicons name="search" size={20} color={Palette.inkMuted} />
+        <TextInput
+          nativeID="food-search"
+          style={styles.searchInput}
+          placeholder="Search rice, egg, banana"
+          accessibilityLabel="Search foods"
+          placeholderTextColor={Palette.inkMuted}
+          autoCorrect={false}
+          returnKeyType="search"
+          value={query}
+          onChangeText={setQuery}
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setSearchFocused(false)}
+        />
+        {query.length > 0 && (
+          <Pressable
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+            onPress={() => setQuery('')}>
+            <Ionicons name="close-circle" size={21} color={Palette.inkMuted} />
+          </Pressable>
+        )}
+      </View>
+      {mealType && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Adding to ${MealTypeStyle[mealType].label}. Clear`}
+          hitSlop={8}
+          style={styles.mealTag}
+          onPress={() => setMealType(null)}>
+          <FoodArt name={MealTypeStyle[mealType].art} size={26} />
+          <Txt variant="small">Adding to {MealTypeStyle[mealType].label.toLowerCase()}</Txt>
+          <Ionicons name="close" size={16} color={Palette.ink} />
+        </Pressable>
+      )}
+    </BandColumn>
   );
 
   return (
-    <View style={styles.root}>
-      <ScreenBackground accentA={Palette.cyan} accentB={Palette.violet} />
-      <SafeAreaView style={{ flex: 1 }} edges={['top', 'left', 'right']}>
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[
-            styles.content,
-            { paddingHorizontal: gutter, maxWidth, paddingBottom: BottomTabInset + 40 },
-          ]}>
-          <ScreenHeader eyebrow="Log a meal" title="Add Food" icon="restaurant" iconColors={Gradients.cool} />
-
-          <View style={styles.searchBox}>
-            <Ionicons name="search" size={18} color={Palette.textSecondary} />
-            <TextInput
-              nativeID="food-search"
-              style={styles.searchInput}
-              placeholder="Search foods, such as rice or egg"
-              accessibilityLabel="Search foods"
-              placeholderTextColor={Palette.textMuted}
-              autoCorrect={false}
-              returnKeyType="search"
-              value={query}
-              onChangeText={setQuery}
-            />
-            {query.length > 0 && (
-              <Pressable hitSlop={10} accessibilityLabel="Clear search" onPress={() => setQuery('')}>
-                <Ionicons name="close-circle" size={18} color={Palette.textSecondary} />
-              </Pressable>
-            )}
-          </View>
-
-          {myFoods.length > 0 && (
+    <>
+      <Screen title="Add food" band={band}>
+        {myFoods.length > 0 && (
+          <Section title="My foods" note="Calories in one serving">
             <View>
-              <SectionHeader title="My Foods" subtitle="Calories per serving" />
               {myFoods.map((food) => (
                 <FoodRow
                   key={food.id}
+                  art="pot"
                   name={food.name}
-                  detail="1 serving"
                   calories={food.calories}
                   onPress={() => setSelection({ kind: 'custom', food })}
                   onDelete={() => deleteCustomFood(food.id)}
                 />
               ))}
             </View>
-          )}
+          </Section>
+        )}
 
-          {isSearching ? (
+        {isSearching ? (
+          <Section
+            title="Results"
+            note={results.length > 0 ? 'Calories in 100 g, from the USDA' : 'No foods match your search'}>
             <View>
-              <SectionHeader
-                title="Search Results"
-                subtitle={results.length > 0 ? 'Calories per 100 g. Source: USDA' : 'No foods match your search'}
-              />
               {results.map((food) => (
                 <FoodRow
                   key={food.id}
@@ -127,29 +134,40 @@ export default function AddFoodScreen() {
                 />
               ))}
             </View>
-          ) : (
+          </Section>
+        ) : (
+          <Section title="Quick meals" note="Typical values you can adjust">
             <View>
-              <SectionHeader title="Quick Meals" subtitle="Typical values you can adjust" />
               {FOOD_PRESETS.map((meal) => (
                 <FoodRow
                   key={meal.id}
+                  art={meal.art}
                   name={meal.name}
-                  detail={meal.category}
+                  detail={meal.macroType}
                   calories={meal.calories}
                   onPress={() => setSelection({ kind: 'meal', food: meal })}
                 />
               ))}
             </View>
-          )}
+          </Section>
+        )}
 
-          {createButton}
-        </ScrollView>
-      </SafeAreaView>
+        <View style={styles.create}>
+          <Txt variant="strong">Can’t find it?</Txt>
+          <Button
+            id="create-food"
+            label={isSearching ? `Create “${search}”` : 'Create your own food'}
+            icon="add"
+            onPress={() => setIsCreating(true)}
+          />
+        </View>
+      </Screen>
 
       {selection && (
         <FoodSheet
           key={`${selection.kind}-${selection.food.id}`}
           selection={selection}
+          initialMealType={mealType}
           onLog={handleLog}
           onClose={() => setSelection(null)}
         />
@@ -166,19 +184,20 @@ export default function AddFoodScreen() {
           }}
         />
       )}
-    </View>
+    </>
   );
 }
 
 interface FoodRowProps {
   name: string;
-  detail: string;
+  detail?: string;
+  art?: FoodArtName;
   calories: number;
   onPress: () => void;
   onDelete?: () => void;
 }
 
-function FoodRow({ name, detail, calories, onPress, onDelete }: FoodRowProps) {
+function FoodRow({ name, detail, art, calories, onPress, onDelete }: FoodRowProps) {
   return (
     <View style={styles.row}>
       <Pressable
@@ -186,17 +205,22 @@ function FoodRow({ name, detail, calories, onPress, onDelete }: FoodRowProps) {
         accessibilityRole="button"
         style={({ pressed }) => [styles.rowMain, pressed && { opacity: 0.6 }]}
         onPress={onPress}>
+        {art && <FoodArt name={art} size={54} />}
         <View style={{ flex: 1 }}>
-          <Text style={styles.rowName} numberOfLines={2}>
+          <Txt variant="strong" numberOfLines={2}>
             {name}
-          </Text>
-          <Text style={styles.rowDetail}>{detail}</Text>
+          </Txt>
+          {detail ? (
+            <Txt variant="small" color={Palette.inkMuted}>
+              {detail}
+            </Txt>
+          ) : null}
         </View>
-        <Text style={styles.rowCalories}>{Math.round(calories)} kcal</Text>
+        <Txt variant="strong">{formatNumber(calories)} kcal</Txt>
       </Pressable>
       {onDelete && (
-        <Pressable hitSlop={10} accessibilityLabel={`Delete ${name}`} onPress={onDelete}>
-          <Ionicons name="trash-outline" size={17} color={Palette.red} />
+        <Pressable hitSlop={12} accessibilityRole="button" accessibilityLabel={`Delete ${name}`} onPress={onDelete}>
+          <Ionicons name="trash-outline" size={19} color={Palette.inkMuted} />
         </Pressable>
       )}
     </View>
@@ -204,58 +228,43 @@ function FoodRow({ name, detail, calories, onPress, onDelete }: FoodRowProps) {
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: Palette.bg,
-  },
-  content: {
-    width: '100%',
-    alignSelf: 'center',
-    gap: 16,
-  },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: Palette.bgElevated,
-    borderColor: Palette.borderStrong,
-    borderWidth: 1,
-    borderRadius: Radius.lg,
-    paddingHorizontal: 14,
+    backgroundColor: Palette.paper,
+    borderWidth: 3,
+    borderColor: Palette.paper,
+    borderRadius: Radius.md,
+    paddingHorizontal: 16,
   },
   searchInput: {
     flex: 1,
-    color: Palette.text,
-    fontSize: 16,
-    paddingVertical: 14,
+    minWidth: 0,
+    minHeight: 50,
+    color: Palette.ink,
+    fontFamily: Fonts.medium,
+    fontSize: 17,
+    outlineWidth: 0,
+  },
+  mealTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    backgroundColor: Palette.turmeric,
+    borderRadius: Radius.pill,
+    paddingLeft: 8,
+    paddingRight: 14,
+    paddingVertical: 6,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
     borderBottomWidth: 1,
-    borderBottomColor: Palette.border,
+    borderBottomColor: Palette.line,
   },
-  rowMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 13,
-  },
-  rowName: {
-    color: Palette.text,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  rowDetail: {
-    color: Palette.textSecondary,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  rowCalories: {
-    color: Palette.emerald,
-    fontSize: 14,
-    fontWeight: '800',
-  },
+  rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 11 },
+  create: { gap: 12, padding: 18, borderRadius: Radius.lg, backgroundColor: Palette.mist },
 });

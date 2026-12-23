@@ -6,7 +6,7 @@
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "kemalog",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.kemalog.app",
       "supportsTablet": true,
@@ -17,7 +17,7 @@
     "android": {
       "package": "com.kemalog.app",
       "adaptiveIcon": {
-        "backgroundColor": "#090D16",
+        "backgroundColor": "#0F4A35",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -37,7 +37,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#090D16",
+          "backgroundColor": "#0F4A35",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 140
         }
