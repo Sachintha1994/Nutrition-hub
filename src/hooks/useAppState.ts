@@ -1,110 +1,97 @@
-import React, { useState, useEffect, createContext, useContext } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState as NativeAppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export interface MealLog {
-  id: string;
-  time: string;
-  name: string;
-  category: string;
-  calories: number;
-  protein: number;
-  carbs: number;
-  fats: number;
-  portion: number;
-  type: 'breakfast' | 'lunch' | 'dinner' | 'snack';
-}
+import {
+  dayKey,
+  emptyState,
+  getCalendar,
+  getDay,
+  getStreak,
+  getTrackedDays,
+  migrate,
+  updateDay,
+  updateProfile as applyProfile,
+  type CalendarDay,
+  type MealLog,
+  type MealType,
+  type StoredState,
+  type UserProfile,
+} from '@/lib/dailyLog';
 
-export interface UserProfile {
-  name: string;
-  goalCalories: number;
-  weight: number;
-  targetWeight: number;
-  dietType: 'balanced' | 'highprotein' | 'keto' | 'vegan';
-  goalProtein: number;
-  goalCarbs: number;
-  goalFats: number;
-}
+export type { MealLog, UserProfile } from '@/lib/dailyLog';
+
+const STORAGE_KEY = 'nutriscan_state';
+const CALENDAR_DAYS = 35;
 
 export interface AppState {
   userProfile: UserProfile;
+  /** Today's meals, water and cardio. */
   logs: MealLog[];
   waterLogged: number;
   activeBurn: number;
-  weeklyHistory: number[];
+  /** The last 35 days, oldest first; the last entry is today. */
+  calendar: CalendarDay[];
+  /** How many of those days the person has been using the app for. */
+  trackedDays: number;
   streak: number;
-  lastLoggedDate: string | null;
 }
 
-const HISTORIC_BASE = [1780, 2150, 1420, 1980, 1650, 1820];
-
-const DEFAULT_STATE: AppState = {
-  userProfile: {
-    name: 'Alex Carter',
-    goalCalories: 2000,
-    weight: 74,
-    targetWeight: 72,
-    dietType: 'balanced',
-    goalProtein: 130,
-    goalCarbs: 220,
-    goalFats: 65
-  },
-  logs: [],
-  waterLogged: 0,
-  activeBurn: 0,
-  weeklyHistory: [...HISTORIC_BASE],
-  streak: 0,
-  lastLoggedDate: null
-};
-
 function useAppStateStore() {
-  const [state, setState] = useState<AppState>(DEFAULT_STATE);
+  const [stored, setStored] = useState<StoredState>(emptyState);
+  const [today, setToday] = useState(() => dayKey(new Date()));
   const [loading, setLoading] = useState(true);
 
-  // Load state from AsyncStorage on mount
-  useEffect(() => {
-    async function loadState() {
-      try {
-        const saved = await AsyncStorage.getItem('nutriscan_state');
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          
-          // Backward compatibility check
-          const userProfile = parsed.userProfile || DEFAULT_STATE.userProfile;
-          if (userProfile.goalProtein === undefined) userProfile.goalProtein = 130;
-          if (userProfile.goalCarbs === undefined) userProfile.goalCarbs = 220;
-          if (userProfile.goalFats === undefined) userProfile.goalFats = 65;
+  // The newest state, so quick taps build on each other instead of on a stale render.
+  const latest = useRef(stored);
+  const loaded = useRef<Promise<void> | null>(null);
+  const lastSave = useRef<Promise<void>>(Promise.resolve());
 
-          setState({
-            userProfile,
-            logs: parsed.logs || [],
-            waterLogged: parsed.waterLogged ?? 0,
-            activeBurn: parsed.activeBurn ?? 0,
-            weeklyHistory: parsed.weeklyHistory && parsed.weeklyHistory.length > 0 ? parsed.weeklyHistory : [...HISTORIC_BASE],
-            streak: parsed.streak ?? 0,
-            lastLoggedDate: parsed.lastLoggedDate ?? null
-          });
+  useEffect(() => {
+    loaded.current = (async () => {
+      try {
+        const saved = await AsyncStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          latest.current = migrate(JSON.parse(saved), new Date());
+          setStored(latest.current);
         }
       } catch (e) {
         console.error('Failed to load storage state', e);
       } finally {
         setLoading(false);
       }
-    }
-    loadState();
+    })();
   }, []);
 
-  // Save state helper
-  const saveState = async (updatedState: AppState) => {
-    setState(updatedState);
-    try {
-      await AsyncStorage.setItem('nutriscan_state', JSON.stringify(updatedState));
-    } catch (e) {
-      console.error('Failed to save storage state', e);
-    }
+  // Move to the new day at midnight, or when the app comes back to the front.
+  useEffect(() => {
+    const refresh = () => setToday(dayKey(new Date()));
+    const timer = setInterval(refresh, 30_000);
+    const subscription = NativeAppState.addEventListener('change', refresh);
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, []);
+
+  const commit = async (change: (state: StoredState, key: string) => StoredState) => {
+    await loaded.current;
+    const key = dayKey(new Date());
+    const next = change(latest.current, key);
+    latest.current = next;
+    setToday(key);
+    setStored(next);
+    lastSave.current = lastSave.current.then(async () => {
+      try {
+        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch (e) {
+        console.error('Failed to save storage state', e);
+      }
+    });
+    await lastSave.current;
   };
 
-  // Helper actions
-  const logMeal = async (
+  const logMeal = (
     name: string,
     category: string,
     calories: number,
@@ -112,11 +99,12 @@ function useAppStateStore() {
     carbs: number,
     fats: number,
     portion: number,
-    mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack'
+    mealType: MealType
   ) => {
-    const newLog: MealLog = {
-      id: 'log_' + Date.now(),
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    const now = new Date();
+    const meal: MealLog = {
+      id: 'log_' + now.getTime(),
+      time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       name,
       category,
       calories: Math.round(calories),
@@ -124,113 +112,43 @@ function useAppStateStore() {
       carbs: Math.round(carbs),
       fats: Math.round(fats),
       portion,
-      type: mealType
+      type: mealType,
     };
-
-    const updatedLogs = [...state.logs, newLog];
-
-    // Streak Logic
-    const today = new Date().toDateString();
-    let updatedStreak = state.streak;
-
-    if (state.lastLoggedDate !== today) {
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-
-      if (state.lastLoggedDate === yesterday.toDateString()) {
-        updatedStreak += 1;
-      } else if (state.lastLoggedDate === null) {
-        updatedStreak = 1;
-      } else {
-        updatedStreak = 1; // Reset streak if a day was missed
-      }
-    }
-
-    // Sync today's total calories in weekly trends chart index 6 (today)
-    const todayTotal = updatedLogs.reduce((sum, item) => sum + item.calories, 0);
-    const updatedWeekly = [...state.weeklyHistory];
-    updatedWeekly[updatedWeekly.length - 1] = todayTotal;
-
-    const updatedState = {
-      ...state,
-      logs: updatedLogs,
-      weeklyHistory: updatedWeekly,
-      streak: updatedStreak,
-      lastLoggedDate: today
-    };
-
-    await saveState(updatedState);
+    return commit((s, key) => updateDay(s, key, (day) => ({ logs: [...day.logs, meal] })));
   };
 
-  const deleteMeal = async (logId: string) => {
-    const updatedLogs = state.logs.filter((item: any) => item.id !== logId);
-    
-    // Recalculate today's total
-    const todayTotal = updatedLogs.reduce((sum: number, item: any) => sum + item.calories, 0);
-    const updatedWeekly = [...state.weeklyHistory];
-    updatedWeekly[updatedWeekly.length - 1] = todayTotal;
+  const deleteMeal = (logId: string) =>
+    commit((s, key) =>
+      updateDay(s, key, (day) => ({ logs: day.logs.filter((meal) => meal.id !== logId) }))
+    );
 
-    const updatedState = {
-      ...state,
-      logs: updatedLogs,
-      weeklyHistory: updatedWeekly
+  const addWater = (ml: number) =>
+    commit((s, key) => updateDay(s, key, (day) => ({ waterLogged: day.waterLogged + ml })));
+
+  const setWaterLevel = (glasses: number) =>
+    commit((s, key) => updateDay(s, key, () => ({ waterLogged: glasses * 250 })));
+
+  const logCardio = () =>
+    commit((s, key) => updateDay(s, key, (day) => ({ activeBurn: day.activeBurn + 150 })));
+
+  const updateProfile = (profile: Partial<UserProfile>) =>
+    commit((s, key) => applyProfile(s, key, profile));
+
+  const resetDailyLogs = () =>
+    commit((s, key) => updateDay(s, key, () => ({ logs: [], waterLogged: 0, activeBurn: 0 })));
+
+  const state = useMemo<AppState>(() => {
+    const { logs, waterLogged, activeBurn } = getDay(stored, today);
+    return {
+      userProfile: stored.userProfile,
+      logs,
+      waterLogged,
+      activeBurn,
+      calendar: getCalendar(stored, today, CALENDAR_DAYS),
+      trackedDays: getTrackedDays(stored, today, CALENDAR_DAYS),
+      streak: getStreak(stored, today),
     };
-
-    await saveState(updatedState);
-  };
-
-  const addWater = async (ml: number) => {
-    const updatedState = {
-      ...state,
-      waterLogged: state.waterLogged + ml
-    };
-    await saveState(updatedState);
-  };
-
-  const setWaterLevel = async (glasses: number) => {
-    const updatedState = {
-      ...state,
-      waterLogged: glasses * 250
-    };
-    await saveState(updatedState);
-  };
-
-  const logCardio = async () => {
-    const updatedState = {
-      ...state,
-      activeBurn: state.activeBurn + 150
-    };
-    await saveState(updatedState);
-  };
-
-  const updateProfile = async (profileData: Partial<UserProfile>) => {
-    const updatedProfile = {
-      ...state.userProfile,
-      ...profileData
-    } as UserProfile;
-
-    const updatedState = {
-      ...state,
-      userProfile: updatedProfile
-    };
-
-    await saveState(updatedState);
-  };
-
-  const resetDailyLogs = async () => {
-    const updatedWeekly = [...state.weeklyHistory];
-    updatedWeekly[updatedWeekly.length - 1] = 0;
-
-    const updatedState = {
-      ...state,
-      logs: [],
-      waterLogged: 0,
-      activeBurn: 0,
-      weeklyHistory: updatedWeekly
-    };
-
-    await saveState(updatedState);
-  };
+  }, [stored, today]);
 
   return {
     state,
@@ -241,7 +159,7 @@ function useAppStateStore() {
     setWaterLevel,
     logCardio,
     updateProfile,
-    resetDailyLogs
+    resetDailyLogs,
   };
 }
 
