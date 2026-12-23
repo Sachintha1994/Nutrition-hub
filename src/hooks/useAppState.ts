@@ -9,6 +9,7 @@ import {
   getDay,
   getStreak,
   getTrackedDays,
+  getUsualFoods,
   migrate,
   restoreMeal,
   updateDay,
@@ -42,6 +43,8 @@ export interface AppState {
   streak: number;
   /** Foods the person saved, newest first. */
   customFoods: CustomFood[];
+  /** What the person often has at each meal, most often first. */
+  usualFoods: Record<MealType, MealLog[]>;
 }
 
 function useAppStateStore() {
@@ -98,7 +101,8 @@ function useAppStateStore() {
     await lastSave.current;
   };
 
-  const logMeal = (
+  /** Resolves to the saved meal, so it can be undone. */
+  const logMeal = async (
     name: string,
     category: string,
     calories: number,
@@ -107,7 +111,7 @@ function useAppStateStore() {
     fats: number,
     portion: number,
     mealType: MealType
-  ) => {
+  ): Promise<MealLog> => {
     const now = new Date();
     const meal: MealLog = {
       id: 'log_' + now.getTime(),
@@ -121,12 +125,14 @@ function useAppStateStore() {
       portion,
       type: mealType,
     };
-    return commit((s, key) => updateDay(s, key, (day) => ({ logs: [...day.logs, meal] })));
+    await commit((s, key) => updateDay(s, key, (day) => ({ logs: [...day.logs, meal] })));
+    return meal;
   };
 
-  const deleteMeal = (logId: string) =>
+  /** Deletes from today, unless a date is given. */
+  const deleteMeal = (logId: string, date?: string) =>
     commit((s, key) =>
-      updateDay(s, key, (day) => ({ logs: day.logs.filter((meal) => meal.id !== logId) }))
+      updateDay(s, date ?? key, (day) => ({ logs: day.logs.filter((meal) => meal.id !== logId) }))
     );
 
   const undoDeleteMeal = (meal: MealLog, date: string) =>
@@ -188,6 +194,7 @@ function useAppStateStore() {
       trackedDays: getTrackedDays(stored, today, CALENDAR_DAYS),
       streak: getStreak(stored, today),
       customFoods: stored.customFoods,
+      usualFoods: getUsualFoods(stored, today),
     };
   }, [stored, today]);
 

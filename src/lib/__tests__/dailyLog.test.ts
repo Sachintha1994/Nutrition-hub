@@ -5,6 +5,7 @@ import {
   getDay,
   getStreak,
   getTrackedDays,
+  getUsualFoods,
   mealTypeAt,
   migrate,
   restoreMeal,
@@ -164,4 +165,38 @@ test('a deleted meal goes back to its old place, once', () => {
 
 test('the suggested meal follows the time of day', () => {
   expect([7, 11, 16, 21].map(mealTypeAt)).toEqual(['breakfast', 'lunch', 'dinner', 'snack']);
+});
+
+describe('usual foods', () => {
+  const log = (state: StoredState, key: string, change: Partial<MealLog>) =>
+    updateDay(state, key, (day) => ({ logs: [...day.logs, { ...meal(100), ...change }] }));
+  const names = (state: StoredState) => getUsualFoods(state, '2026-12-23').lunch.map(({ name }) => name);
+
+  test('the food eaten on most days comes first, then the newest', () => {
+    let state = log(emptyState(), '2026-12-19', { name: 'Kottu' });
+    state = log(state, '2026-12-20', { name: 'Rice' });
+    state = log(state, '2026-12-21', { name: 'Rice' });
+    // Twice on one day is still one day.
+    state = log(state, '2026-12-22', { name: 'Tea' });
+    state = log(state, '2026-12-22', { name: 'Tea' });
+    expect(names(state)).toEqual(['Rice', 'Tea', 'Kottu']);
+  });
+
+  test('a food comes back with the amount logged last', () => {
+    let state = log(emptyState(), '2026-12-20', { name: 'Rice', portion: 1, calories: 130 });
+    state = log(state, '2026-12-22', { name: 'rice ', portion: 2, calories: 260 });
+    expect(getUsualFoods(state, '2026-12-23').lunch).toMatchObject([{ portion: 2, calories: 260 }]);
+  });
+
+  test('each meal has its own foods', () => {
+    const state = log(emptyState(), '2026-12-22', { name: 'Kiribath', type: 'breakfast' });
+    expect(getUsualFoods(state, '2026-12-23')).toMatchObject({ breakfast: [{ name: 'Kiribath' }], lunch: [] });
+  });
+
+  test('today and days over a month ago are left out', () => {
+    let state = log(emptyState(), '2026-11-22', { name: 'Old' });
+    state = log(state, '2026-11-23', { name: 'Just in' });
+    state = log(state, '2026-12-23', { name: 'Today' });
+    expect(names(state)).toEqual(['Just in']);
+  });
 });
