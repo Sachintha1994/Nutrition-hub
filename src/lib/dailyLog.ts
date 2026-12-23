@@ -53,6 +53,8 @@ export interface StoredState {
   version: 3;
   /** False until the person has set their own goals. */
   setupDone: boolean;
+  /** True once the person agreed to send photos they scan to the AI service. */
+  photoConsent: boolean;
   userProfile: UserProfile;
   customFoods: CustomFood[];
   /** Keyed by local date, YYYY-MM-DD. */
@@ -87,6 +89,7 @@ const DEMO_NAME = 'Alex Carter';
 export const emptyState = (): StoredState => ({
   version: 3,
   setupDone: false,
+  photoConsent: false,
   userProfile: { ...DEFAULT_PROFILE },
   customFoods: [],
   days: {},
@@ -210,13 +213,14 @@ export function migrate(saved: any, now: Date): StoredState {
     return {
       version: 3,
       setupDone,
+      photoConsent: saved.photoConsent === true,
       userProfile,
       customFoods: saved.customFoods ?? [],
       days: saved.days ?? {},
     };
   }
 
-  let state: StoredState = { version: 3, setupDone, userProfile, customFoods: [], days: {} };
+  let state: StoredState = { ...emptyState(), setupDone, userProfile };
   const lastLogged = saved?.lastLoggedDate ? new Date(saved.lastLoggedDate) : now;
   const fallbackKey = dayKey(Number.isNaN(lastLogged.getTime()) ? now : lastLogged);
 

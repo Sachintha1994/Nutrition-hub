@@ -41,6 +41,14 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 140
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "KemaLog uses the camera when you scan a meal, to estimate its calories.",
+          "photosPermission": "KemaLog reads the photo you choose, to estimate the calories of a meal.",
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {

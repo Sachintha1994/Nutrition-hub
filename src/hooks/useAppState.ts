@@ -30,6 +30,8 @@ const CALENDAR_DAYS = 35;
 export interface AppState {
   /** False until the person has set their own goals. */
   setupDone: boolean;
+  /** True once the person agreed to send photos they scan to the AI service. */
+  photoConsent: boolean;
   userProfile: UserProfile;
   /** Today's meals, water and cardio. */
   logs: MealLog[];
@@ -148,6 +150,8 @@ function useAppStateStore() {
   const completeSetup = (profile: UserProfile) =>
     commit((s, key) => ({ ...applyProfile(s, key, profile), setupDone: true }));
 
+  const setPhotoConsent = (photoConsent: boolean) => commit((s) => ({ ...s, photoConsent }));
+
   /** Erases everything on the phone. Resolves to false if the storage could not be cleared. */
   const deleteAllData = async (): Promise<boolean> => {
     await loaded.current;
@@ -180,6 +184,7 @@ function useAppStateStore() {
     const { logs, waterLogged, activeBurn } = getDay(stored, today);
     return {
       setupDone: stored.setupDone,
+      photoConsent: stored.photoConsent,
       userProfile: stored.userProfile,
       logs,
       waterLogged,
@@ -202,6 +207,7 @@ function useAppStateStore() {
     changeCardio,
     updateProfile,
     completeSetup,
+    setPhotoConsent,
     deleteAllData,
     resetDailyLogs,
     addCustomFood,

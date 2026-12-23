@@ -9,13 +9,13 @@ import { BottomSheet } from '@/components/food/bottom-sheet';
 import { GoalsSheet } from '@/components/goals-sheet';
 import { Button, ErrorText, formatNumber, Screen, Section } from '@/components/ui/kit';
 import { Txt } from '@/components/ui/text';
-import { APP_NAME, FOOD_DATA_NOTE, HEALTH_NOTE } from '@/constants/app';
+import { APP_NAME, FOOD_DATA_NOTE, HEALTH_NOTE, PHOTO_NOTE } from '@/constants/app';
 import { Palette, Radius } from '@/constants/theme';
 import policy from '@/data/privacyPolicy.json';
 import { useAppState } from '@/hooks/useAppState';
 
 export default function SettingsScreen() {
-  const { state, resetDailyLogs, deleteAllData } = useAppState();
+  const { state, resetDailyLogs, deleteAllData, setPhotoConsent } = useAppState();
   const [goalsOpen, setGoalsOpen] = useState(false);
   const [policyOpen, setPolicyOpen] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
@@ -52,6 +52,19 @@ export default function SettingsScreen() {
             <Ionicons name="chevron-forward" size={20} color={Palette.band} />
           </Pressable>
         </Section>
+
+        {state.photoConsent && (
+          <Section title="Photo scan">
+            <Txt>{PHOTO_NOTE}</Txt>
+            <Button
+              id="photo-consent-off"
+              label="Stop sending photos"
+              icon="close"
+              look="soft"
+              onPress={() => setPhotoConsent(false)}
+            />
+          </Section>
+        )}
 
         <View style={styles.health}>
           <Txt variant="heading" accessibilityRole="header">
