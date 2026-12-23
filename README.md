@@ -42,4 +42,4 @@ The first build asks to create the Expo project and an Android keystore. Answer 
 - `scripts/build-icons.js`: draws the icon, splash image and favicon
 - `scripts/build-food-data.js`: builds the food table from the USDA files
 
-Food values come from the USDA National Nutrient Database for Standard Reference, Release 28, which is in the public domain.
+Food values come from the USDA National Nutrient Database for Standard Reference, Release 28, which is in the public domain. Sri Lankan dishes (`src/data/sriLankanFoods.json`) come from [Opatha et al. (2025)](https://doi.org/10.1016/j.jfca.2025.107230), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Five dishes in that paper are left out because their printed numbers do not add up: prawn curry, devilled chicken, devilled fish, chicken meatball curry and sweet potato curry. The curry spoon size comes from [Jayawardena and Herath (2017)](https://doi.org/10.1186/s40795-017-0160-4), also CC BY 4.0.

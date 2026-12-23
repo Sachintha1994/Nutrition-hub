@@ -64,7 +64,7 @@ export default function AddFoodScreen() {
         <TextInput
           nativeID="food-search"
           style={styles.searchInput}
-          placeholder="Search rice, egg, banana"
+          placeholder="Search kiribath, egg, banana"
           accessibilityLabel="Search foods"
           placeholderTextColor={Palette.inkMuted}
           autoCorrect={false}
@@ -122,7 +122,7 @@ export default function AddFoodScreen() {
         {isSearching ? (
           <Section
             title="Results"
-            note={results.length > 0 ? 'Calories in 100 g, from the USDA' : 'No foods match your search'}>
+            note={results.length > 0 ? 'Calories in 100 g' : 'No foods match your search'}>
             <View>
               {results.map((food) => (
                 <FoodRow

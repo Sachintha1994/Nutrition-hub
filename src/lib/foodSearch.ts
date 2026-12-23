@@ -1,4 +1,5 @@
-/** Offline search over the USDA food list. All values are per 100 g. */
+/** Offline search over the USDA and Sri Lankan food lists. All values are per 100 g. */
+import sriLankan from '@/data/sriLankanFoods.json';
 import data from '@/data/usdaFoods.json';
 
 export interface Serving {
@@ -20,16 +21,23 @@ export interface UsdaFood {
 interface IndexedFood {
   food: UsdaFood;
   words: string[];
+  /** Other names for the same food, such as "parippu" for dhal curry. */
+  aka: string[];
+  /** Taken off the score, so the foods people mean most often come first. */
+  boost: number;
 }
 
-/** Words people use here that differ from the USDA names. */
+/** Words people use here that differ from the USDA names. Either word can match. */
 const ALIASES: Record<string, string> = {
   aubergine: 'eggplant',
+  biththara: 'egg',
   brinjal: 'eggplant',
   chilli: 'chili',
   courgette: 'zucchini',
   dal: 'lentil',
   dhal: 'lentil',
+  isso: 'shrimp',
+  parippu: 'lentil',
   prawn: 'shrimp',
   yoghurt: 'yogurt',
 };
@@ -81,11 +89,46 @@ const singular = (word: string): string => {
   return word;
 };
 
+/**
+ * A tablespoon of curry is 15 g in the food atlas for Sri Lankan adults
+ * (Jayawardena and Herath, 2017, CC BY 4.0). No source gives a weight for one
+ * hopper, roti or plate of kottu, so those foods have no serving.
+ */
+const CURRY_SERVINGS: Serving[] = [
+  { label: '3 tablespoons', grams: 45 },
+  { label: '1 tablespoon', grams: 15 },
+];
+const CURRIES = 1;
+
+const round = (value: number): number => Math.round(value * 10) / 10;
+
+const sriLankanFoods = (): IndexedFood[] =>
+  sriLankan.foods.map((row) => ({
+    food: {
+      id: row.id,
+      name: row.name,
+      group: sriLankan.groups[row.group],
+      calories: round(row.energy),
+      protein: round(row.protein),
+      carbs: round(row.carbs),
+      fats: round(row.fats),
+      servings: row.group === CURRIES ? CURRY_SERVINGS : [],
+    },
+    words: toWords(row.name).map(singular),
+    aka: toWords(row.aka).map(singular),
+    boost: 15,
+  }));
+
 let index: IndexedFood[] | null = null;
 
 /** Built on the first search, so it doesn't slow down opening the app. */
 function getIndex(): IndexedFood[] {
-  index ??= (data.foods as (string | number)[][]).map((row) => {
+  index ??= [...sriLankanFoods(), ...usdaFoods()];
+  return index;
+}
+
+const usdaFoods = (): IndexedFood[] =>
+  (data.foods as (string | number)[][]).map((row) => {
     const [id, name, group, calories, protein, carbs, fats, ...rest] = row;
     const servings: Serving[] = [];
     for (let i = 0; i < rest.length; i += 2) {
@@ -103,30 +146,39 @@ function getIndex(): IndexedFood[] {
         servings,
       },
       words: toWords(String(name)).map(singular),
+      aka: [],
+      boost: EVERYDAY.has(String(id)) ? 20 : 0,
     };
   });
-  return index;
+
+/** Lower is better; null means the food does not have this word. */
+function scoreWord(words: string[], aka: string[], token: string): number | null {
+  const position = words.findIndex((word) => word.startsWith(token));
+  if (position >= 0) return (position > 0 ? 6 : 0) + (words.includes(token) ? 0 : 4);
+  if (aka.includes(token)) return 4;
+  return aka.some((word) => word.startsWith(token)) ? 8 : null;
 }
 
 /** Lower is better; null means a query word is missing. */
-function score({ food, words }: IndexedFood, query: string[]): number | null {
-  let total = words.length;
+function score({ food, words, aka, boost }: IndexedFood, query: string[]): number | null {
+  let total = words.length - boost;
   for (const token of query) {
-    const position = words.findIndex((word) => word.startsWith(token));
-    if (position < 0) return null;
-    if (position > 0) total += 6;
-    if (!words.includes(token)) total += 4;
+    let best = scoreWord(words, aka, token);
+    const alias = ALIASES[token];
+    if (best === null && alias) {
+      const aliasScore = scoreWord(words, aka, alias);
+      best = aliasScore === null ? null : aliasScore + 6;
+    }
+    if (best === null) return null;
+    total += best;
   }
-  if (EVERYDAY.has(food.id)) total -= 20;
   // Brand names are written in capitals, such as "KELLOGG".
   if (/[A-Z]{3,}/.test(food.name)) total += 10;
   return total;
 }
 
 export function searchFoods(text: string, limit = 40): UsdaFood[] {
-  const query = toWords(text)
-    .map(singular)
-    .map((word) => ALIASES[word] ?? word);
+  const query = toWords(text).map(singular);
   if (query.join('').length < 2) return [];
 
   const matches: { food: UsdaFood; score: number }[] = [];
