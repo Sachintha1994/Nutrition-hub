@@ -66,3 +66,5 @@ declare module 'react-native-reanimated' {
   
   export default Animated;
 }
+
+declare module '*.css';

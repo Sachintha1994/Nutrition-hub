@@ -1,5 +1,5 @@
 /**
- * NutriScan Design System
+ * KemaLog Design System
  * Curated for a luxury, modern fitness health experience:
  * Deep obsidian/graphite dark mode with refined luminance ratios,
  * consistent glass elevation, high legibility, and harmonious color harmonies.
