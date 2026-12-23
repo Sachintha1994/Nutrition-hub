@@ -245,10 +245,10 @@ export default function HomeScreen() {
       <GlassCard tint={Gradients.cardGlow} tintOpacity={0.06}>
         <View style={styles.heroRow}>
           <ProgressRing size={ringSize} stroke={isTablet ? 15 : 12} progress={progressRatio} colors={Gradients.heroRing}>
-            <Text style={[styles.ringValue, { fontSize: fs(isTablet ? 40 : 30) }]}>
+            <Text maxFontSizeMultiplier={1.2} style={[styles.ringValue, { fontSize: fs(isTablet ? 40 : 30) }]}>
               {Math.abs(remainingCals)}
             </Text>
-            <Text style={[styles.ringLabel, { fontSize: fs(11), color: remainingCals < 0 ? Palette.red : Palette.textSecondary }]}>
+            <Text maxFontSizeMultiplier={1.2} style={[styles.ringLabel, { fontSize: fs(11), color: remainingCals < 0 ? Palette.red : Palette.textSecondary }]}>
               {remainingCals < 0 ? 'kcal over' : 'kcal left'}
             </Text>
           </ProgressRing>
@@ -262,6 +262,8 @@ export default function HomeScreen() {
               action={
                 <Pressable
                   nativeID="edit-goals-inline"
+                  accessibilityRole="button"
+                  accessibilityLabel={isEditingInlineGoals ? 'Close goal editor' : 'Edit daily goals'}
                   hitSlop={8}
                   style={styles.editPill}
                   onPress={() => setIsEditingInlineGoals(!isEditingInlineGoals)}>
@@ -282,7 +284,11 @@ export default function HomeScreen() {
       <GlassCard>
         <View style={styles.rowBetween}>
           <Text style={[styles.cardTitle, { fontSize: fs(16) }]}>Edit Daily Budgets</Text>
-          <Pressable hitSlop={8} onPress={() => setIsEditingInlineGoals(false)}>
+          <Pressable
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            onPress={() => setIsEditingInlineGoals(false)}>
             <Ionicons name="close" size={20} color={Palette.textSecondary} />
           </Pressable>
         </View>
@@ -351,6 +357,8 @@ export default function HomeScreen() {
               <Pressable
                 key={idx}
                 hitSlop={4}
+                accessibilityRole="button"
+                accessibilityLabel={`Set water to ${(idx + 1) * 250} ml`}
                 onPress={() => {
                   Haptics.selectionAsync();
                   setWaterLevel(idx + 1);
@@ -378,7 +386,7 @@ export default function HomeScreen() {
           <View style={styles.cardioRow}>
             <Ionicons name="bicycle" size={fs(24)} color={activeBurn > 0 ? Palette.orange : Palette.textMuted} />
             <Text style={[styles.mutedText, { fontSize: fs(11), flex: 1 }]}>
-              {activeBurn > 0 ? `${Math.round(activeBurn / 150)} workout(s) logged` : 'No workouts yet today'}
+              {activeBurn > 0 ? `${Math.round(activeBurn / 150)} logged today` : 'No workouts yet today'}
             </Text>
           </View>
           <GradientButton id="log-workout" label="Log +150" icon="add" size="sm" colors={Gradients.fire} onPress={logCardio} />
@@ -392,6 +400,7 @@ export default function HomeScreen() {
     <Pressable
       key={food.id}
       nativeID={`preset-${food.id}`}
+      accessibilityRole="button"
       style={({ pressed }) => [
         styles.presetCard,
         { width: presetCardWidth, height: presetCardWidth * (isTablet ? 0.8 : 1.05), transform: [{ scale: pressed ? 0.97 : 1 }] },
@@ -522,7 +531,7 @@ export default function HomeScreen() {
           title="Today's Meals"
           subtitle={`${state.logs.length} logged · ${eatenCals} kcal`}
           right={
-            <Pressable nativeID="go-scan" onPress={() => router.push('/explore')} style={styles.linkPill}>
+            <Pressable nativeID="go-add-food" accessibilityRole="button" onPress={() => router.push('/explore')} style={styles.linkPill}>
               <Ionicons name="add" size={14} color={Palette.emerald} />
               <Text style={styles.linkPillText}>Add</Text>
             </Pressable>
@@ -567,6 +576,8 @@ export default function HomeScreen() {
                         <Text style={[styles.mealCals, { fontSize: fs(15) }]}>{item.calories}</Text>
                         <Pressable
                           nativeID={`delete-meal-${item.id}`}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Delete ${item.name}`}
                           hitSlop={8}
                           style={styles.trashBtn}
                           onPress={() => {
@@ -698,7 +709,7 @@ export default function HomeScreen() {
             eyebrow={firstName ? `${greeting()}, ${firstName}` : greeting()}
             title="Your Daily Hub"
             right={
-              <Pressable nativeID="header-avatar" accessibilityLabel="Goals" onPress={() => setActiveSegment('profile')}>
+              <Pressable nativeID="header-avatar" accessibilityRole="button" accessibilityLabel="Goals" onPress={() => setActiveSegment('profile')}>
                 <GradientView colors={Gradients.violet} style={[styles.headerAvatar, { width: sz(46), height: sz(46), borderRadius: sz(23) }]}>
                   <Initial name={firstName} size={sz(18)} />
                 </GradientView>
@@ -784,7 +795,7 @@ function MacroCard({ name, eaten, goal, color }: { name: string; eaten: number; 
   return (
     <GlassCard style={styles.macroCard}>
       <ProgressRing size={ring} stroke={6} progress={eaten / Math.max(1, goal)} colors={[color, color]}>
-        <Text style={[styles.macroPct, { fontSize: fs(12), color }]}>{pct}%</Text>
+        <Text maxFontSizeMultiplier={1.2} style={[styles.macroPct, { fontSize: fs(12), color }]}>{pct}%</Text>
       </ProgressRing>
       <Text style={[styles.macroName, { fontSize: fs(12) }]}>{name}</Text>
       <Text style={[styles.macroValue, { fontSize: fs(14) }]}>
@@ -813,6 +824,7 @@ function MiniInput({
         {label}
       </Text>
       <TextInput
+        accessibilityLabel={label}
         style={[styles.input, { fontSize: fs(15), borderColor: color + '40' }]}
         value={value}
         onChangeText={onChangeText}

@@ -29,7 +29,7 @@ export const Palette = {
   // Typography Hierarchy (WCAG AAA contrast aligned)
   text: '#F8FAFC',          // Primary: pure crisp white
   textSecondary: '#94A3B8', // Secondary: slate 400
-  textMuted: '#64748B',     // Tertiary/muted: slate 500
+  textMuted: '#7C8BA1',     // Tertiary/muted: light enough to read on cards
 
   // Cohesive Accent Harmonies
   emerald: '#10B981',       // Health / Primary Calories (Emerald 500)
