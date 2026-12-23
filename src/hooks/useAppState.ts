@@ -141,15 +141,17 @@ function useAppStateStore() {
   const undoDeleteMeal = (meal: MealLog, date: string) =>
     commit((s) => updateDay(s, date, (day) => ({ logs: restoreMeal(day, meal) })));
 
-  const addWater = (ml: number) =>
-    commit((s, key) => updateDay(s, key, (day) => ({ waterLogged: day.waterLogged + ml })));
+  /** Adds ml of water, or takes it away. Never goes below 0. Changes today, unless a date is given. */
+  const changeWater = (ml: number, date?: string) =>
+    commit((s, key) =>
+      updateDay(s, date ?? key, (day) => ({ waterLogged: Math.max(0, day.waterLogged + ml) }))
+    );
 
-  const setWaterLevel = (glasses: number) =>
-    commit((s, key) => updateDay(s, key, () => ({ waterLogged: glasses * 250 })));
-
-  /** Adds burned calories, or takes them away. Never goes below 0. */
-  const changeCardio = (kcal: number) =>
-    commit((s, key) => updateDay(s, key, (day) => ({ activeBurn: Math.max(0, day.activeBurn + kcal) })));
+  /** Adds burned calories, or takes them away. Never goes below 0. Changes today, unless a date is given. */
+  const changeCardio = (kcal: number, date?: string) =>
+    commit((s, key) =>
+      updateDay(s, date ?? key, (day) => ({ activeBurn: Math.max(0, day.activeBurn + kcal) }))
+    );
 
   const updateProfile = (profile: Partial<UserProfile>) =>
     commit((s, key) => applyProfile(s, key, profile));
@@ -216,8 +218,7 @@ function useAppStateStore() {
     logMeal,
     deleteMeal,
     undoDeleteMeal,
-    addWater,
-    setWaterLevel,
+    changeWater,
     changeCardio,
     updateProfile,
     completeSetup,
